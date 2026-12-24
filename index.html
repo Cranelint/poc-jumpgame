@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Potsdam bei Nacht</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Kleines Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz vertreibt nachts mit der Taschenlampe Müll-Gangs aus Potsdam.">
+<meta name="theme-color" content="#12102a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cpath fill='%2359528a' d='M0 2h8v2H0zM2 1h4v1H2z'/%3E%3Cpath fill='%23ffd257' d='M2 4h4v2H2z'/%3E%3Cpath fill='%232f5fc4' d='M1 6h6v2H1z'/%3E%3C/svg%3E">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#12102a;overscroll-behavior:none}
+body{display:flex;flex-direction:column;height:100dvh;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+canvas{display:block;image-rendering:pixelated;outline:none}
+#sound{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:11px;border:0;background:none;color:#fff;cursor:pointer}
+#sound svg{display:block;width:22px;height:22px}
+#sound[aria-pressed=true] .on{display:none}
+#sound[aria-pressed=false] .off{display:none}
+#pad{display:none;justify-content:space-between;align-items:center;height:200px;padding:0 20px}
+.touch #pad{display:flex}
+#stick{position:relative;width:148px;height:148px;border-radius:50%;background:#29254f;box-shadow:inset 0 0 0 6px #38346b,0 0 0 4px #0b0a1c}
+#knob{position:absolute;left:44px;top:44px;width:60px;height:60px;border-radius:50%;background:#ffe3a8;box-shadow:inset 0 -7px #cda66d;pointer-events:none}
+#light{display:grid;place-items:center;width:116px;height:116px;border-radius:50%;background:#d8473f;box-shadow:inset 0 -9px #9c2b35,0 0 0 4px #0b0a1c;color:#fff}
+#light.held{background:#f0655a;box-shadow:inset 0 -3px #9c2b35,0 0 0 4px #0b0a1c}
+#pad svg{width:52px;height:52px}
+@media(orientation:landscape){
+  .touch #pad{position:fixed;left:calc(env(safe-area-inset-left) + 4px);right:calc(env(safe-area-inset-right) + 4px);bottom:calc(env(safe-area-inset-bottom) + 6px);height:auto;padding:0 12px;opacity:.55;pointer-events:none}
+  #stick,#light{pointer-events:auto}
+  #light{width:92px;height:92px}
+}
+:focus-visible{outline:3px solid #ffe3a8;outline-offset:2px}
+canvas:focus-visible{outline:none}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, oder mit Stick und Lampentaste auf dem Bildschirm."></canvas></div>
+<div id="pad">
+  <div id="stick"><div id="knob"></div></div>
+  <div class="k" id="light"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h5v3H0zM5 3h2v5H5z"/><path fill="#ffd257" d="M8 5h3v1H8zM8 3h1v1H8zM9 2h1v1H9zM8 7h1v1H8zM9 8h1v1H9z"/></svg></div>
+</div>
+<button id="sound" type="button" aria-pressed="false" aria-label="Ton aus"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4z"/><path class="on" d="M6 4h1v3H6zM8 2h1v7H8z"/><path class="off" d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM9 4h1v1H9zM10 3h1v1h-1zM9 6h1v1H9zM10 7h1v1h-1z"/></svg></button>
+<script src="game.js"></script>
+</body>
+</html>
