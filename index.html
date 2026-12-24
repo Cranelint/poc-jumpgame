@@ -19,13 +19,14 @@ body{display:flex;flex-direction:column;height:100dvh;touch-action:none;user-sel
   padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 #stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
 canvas{display:block;image-rendering:pixelated;outline:none}
-#menu{position:absolute;left:0;right:0;top:calc(50% + var(--k) * 12px);display:flex;justify-content:center;gap:calc(var(--k) * 8px)}
-#menu[hidden]{display:none}
-#menu button{display:grid;place-items:center;width:calc(var(--k) * 74px);height:calc(var(--k) * 26px);padding:0;border:0;background:#d8473f;box-shadow:inset 0 calc(var(--k) * -3px) #9c2b35,0 0 0 calc(var(--k) * 1px) #0b0a1c;cursor:pointer;touch-action:manipulation}
-#menu #endless{background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c}
-#menu button:focus{outline:calc(var(--k) * 1px) solid #ffd257;outline-offset:calc(var(--k) * 1px)}
-#sound{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:11px;border:0;background:none;color:#fff;cursor:pointer}
-#sound svg{display:block;width:22px;height:22px}
+.menu{position:absolute;left:0;right:0;top:calc(50% + var(--k) * 12px);display:flex;justify-content:center;gap:calc(var(--k) * 8px)}
+.menu[hidden],#pause[hidden]{display:none}
+.menu button{display:grid;place-items:center;width:calc(var(--k) * 74px);height:calc(var(--k) * 26px);padding:0;border:0;background:#d8473f;box-shadow:inset 0 calc(var(--k) * -3px) #9c2b35,0 0 0 calc(var(--k) * 1px) #0b0a1c;cursor:pointer;touch-action:none}
+.menu button+button{background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+.menu button:focus{outline:calc(var(--k) * 1px) solid #ffd257;outline-offset:calc(var(--k) * 1px)}
+#sound,#pause{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:11px;border:0;background:none;color:#fff;cursor:pointer;touch-action:none}
+#pause{right:calc(env(safe-area-inset-right) + 52px)}
+#sound svg,#pause svg{display:block;width:22px;height:22px}
 #sound[aria-pressed=true] .on{display:none}
 #sound[aria-pressed=false] .off{display:none}
 #pad{display:none;justify-content:space-between;align-items:center;height:200px;padding:0 20px}
@@ -39,6 +40,10 @@ canvas{display:block;image-rendering:pixelated;outline:none}
   .touch #pad{position:fixed;left:calc(env(safe-area-inset-left) + 4px);right:calc(env(safe-area-inset-right) + 4px);bottom:calc(env(safe-area-inset-bottom) + 6px);height:auto;padding:0 12px;opacity:.55;pointer-events:none}
   #stick,#light{pointer-events:auto}
   #light{width:92px;height:92px}
+}
+@media(orientation:landscape) and (max-height:360px){
+  #stick{width:120px;height:120px}#knob{left:35px;top:35px;width:50px;height:50px}
+  #light{width:80px;height:80px}
 }
 :focus-visible{outline:3px solid #ffe3a8;outline-offset:2px}
 canvas:focus-visible{outline:none}
@@ -55,17 +60,22 @@ canvas:focus-visible{outline:none}
 </head>
 <body>
 <div id="stage">
-<canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, oder mit Stick und Lampentaste auf dem Bildschirm."></canvas>
-<div id="menu" hidden>
+<canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, Pause mit Escape, oder mit Stick und Lampentaste auf dem Bildschirm."></canvas>
+<div id="menu" class="menu" hidden>
   <button type="button" id="night" aria-label="Eine Nacht: sechs Gangs vertreiben"><canvas></canvas></button>
   <button type="button" id="endless" aria-label="Endlos: immer schwerer, bis die Stadt vermüllt"><canvas></canvas></button>
+</div>
+<div id="pausemenu" class="menu" hidden>
+  <button type="button" id="resume" aria-label="Weiterspielen"><canvas></canvas></button>
+  <button type="button" id="quit" aria-label="Zum Menü, der Lauf endet"><canvas></canvas></button>
 </div>
 </div>
 <div id="pad">
   <div id="stick"><div id="knob"></div></div>
   <div class="k" id="light"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h5v3H0zM5 3h2v5H5z"/><path fill="#ffd257" d="M8 5h3v1H8zM8 3h1v1H8zM9 2h1v1H9zM8 7h1v1H8zM9 8h1v1H9z"/></svg></div>
 </div>
+<button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M2 1h3v9H2zM6 1h3v9H6z"/></svg></button>
 <button id="sound" type="button" aria-pressed="false" aria-label="Ton aus"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4z"/><path class="on" d="M6 4h1v3H6zM8 2h1v7H8z"/><path class="off" d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM9 4h1v1H9zM10 3h1v1h-1zM9 6h1v1H9zM10 7h1v1h-1z"/></svg></button>
-<script src="game.js?v=3"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>

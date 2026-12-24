@@ -25,18 +25,19 @@ const GANGS = [ // Name, Müllsorte, Revier (Kachel), Kapuzenfarbe
   ['GRILL-TRUPP', 'grill', 9, 40, '#e08a3a'],
   ['BÖLLER-BANDE', 'bang', 49, 58, '#d8c23f'],
 ];
-const GANG_SIZE = 3, START_LITTER = 3, LIMIT = 70;
+const GANG_SIZE = 3, START_LITTER = 3, LIMIT = 70, SCARE = 42;
 
 // Endlosmodus: neue Gangs tauchen an wechselnden Orten auf, alle 45 Sekunden steigt die Stufe
 const SPOTS = [...GANGS.map(([, , x, y]) => [x, y]), [10, 30], [53, 19], [22, 36], [41, 33.5], [56, 60], [8, 57], [56, 30], [26, 11]];
 const STAGE_TIME = 45 * 60;
 const difficulty = n => ({
-  gangs: Math.min(8, 2 + Math.floor((n - 1) / 2)),   // gleichzeitig aktive Gangs
-  size: Math.min(6, 3 + Math.floor((n - 1) / 4)),    // Jugendliche pro Gang
-  litter: Math.max(0.25, 1 - 0.06 * (n - 1)),        // Pause zwischen zwei Teilen Müll
+  gangs: Math.min(8, 2 + Math.floor((n - 1) / 2)),   // gleichzeitig aktive Gangs: eine mehr bei Stufe 3, 5, 7 ...
+  size: Math.min(6, 3 + Math.floor(n / 4)),          // Jugendliche pro neuer Gang: einer mehr bei Stufe 4, 8, 12
+  litter: Math.max(0.3, 1 - 0.04 * (n - 1)),         // Pause zwischen zwei Teilen Müll
   scare: Math.min(100, SCARE + 3 * (n - 1)),         // nötige Leuchtdauer
-  speed: Math.min(1.6, 1 + 0.05 * (n - 1)),          // Tempo der Gangs
+  speed: Math.min(1.6, 1 + 0.04 * (n - 1)),          // Tempo der Gangs
 });
+const NIGHT = { litter: 1.5, scare: SCARE, speed: 1 };  // „Eine Nacht“: alle Gangs von Anfang an, dafür gemächlicher
 const LAMPS = [
   [28, 55], [34.5, 55], [28.3, 46.6], [35, 45], [44.5, 45.5], [58, 45], [35, 37], [28, 33], [18, 32.2], [8, 32.2],
   [30.5, 27], [40, 32.2], [50, 32.2], [60, 32.2], [34, 20], [46.4, 19], [59, 20], [34, 11], [46.4, 11.5], [59, 11],
@@ -54,7 +55,7 @@ const isSolid = (x, y) => x < 0 || y < 0 || x >= WORLD_W || y >= WORLD_H || soli
 // Figuren stoßen mit den Füßen an: Kasten 8 x 5 um den Fußpunkt
 const free = (x, y) => !isSolid(x - 4, y - 4) && !isSolid(x + 3.9, y - 4) && !isSolid(x - 4, y) && !isSolid(x + 3.9, y);
 
-const SPEED = 1.3, BEAM = 92, HALF = 0.42, SCARE = 42, BATTERY = 600;
+const SPEED = 1.3, BEAM = 92, HALF = 0.42, BATTERY = 600;
 const rnd = S => { S.seed = (S.seed * 1664525 + 1013904223) >>> 0; return S.seed / 4294967296; };
 
 function move(o, dx, dy) {
@@ -95,10 +96,11 @@ function newGame(mode, seed = 7, endless = false) {
   else GANGS.forEach((_, g) => addGang(S, g, SPOTS[g], GANG_SIZE));
   return S;
 }
+const rules = S => S.endless ? difficulty(S.stage) : NIGHT;
 const allCalm = S => !S.endless && S.gangs.every(o => o.done);
 const points = S => S.picked + S.chased * 5;
 
-// Nachschub im Endlosmodus: weit weg vom Spieler, nie zwei Gangs am selben Ort
+// Nachschub im Endlosmodus: nur außerhalb des Bildes, nie zwei Gangs am selben Ort
 function endlessStep(S, D, fx) {
   if (S.time % STAGE_TIME === 0) { S.stage++; S.toast = 'STUFE ' + S.stage; S.toastT = 170; fx('stage'); }
   S.kids = S.kids.filter(k => k.gone < 110);
@@ -107,7 +109,9 @@ function endlessStep(S, D, fx) {
   if (active.length >= D.gangs) { S.spawn = 150; return; }
   if (--S.spawn > 0) return;
   S.spawn = 150;
-  const spots = SPOTS.filter(([x, y]) => Math.hypot(x * T - S.p.x, y * T - S.p.y) > 230 && !S.gangs.some(o => Math.hypot(o.x - x * T, o.y - y * T) < 90));
+  const [cx, cy] = camera(S.p.x, S.p.y - 8);
+  const unseen = (x, y) => x < cx - 70 || x > cx + W + 70 || y < cy - 60 || y > cy + H + 60;
+  const spots = SPOTS.filter(([x, y]) => unseen(x * T, y * T) && !S.gangs.some(o => Math.hypot(o.x - x * T, o.y - y * T) < 90));
   const names = GANGS.map((_, g) => g).filter(g => active.length >= GANGS.length || !active.some(o => o.g === g));
   if (spots.length) addGang(S, names[Math.floor(rnd(S) * names.length)], spots[Math.floor(rnd(S) * spots.length)], D.size);
 }
@@ -118,7 +122,7 @@ const TALK = ['CHILL MAL', 'SIEHT DOCH KEINER', 'DIGGA...', 'IST DOCH EGAL', 'HA
 function step(S, input, fx) {
   S.t++;
   if (S.mode !== 'play') { if (S.wait > 0) S.wait--; if (S.mode !== 'title') return; }
-  const p = S.p, D = difficulty(S.stage);
+  const p = S.p, D = rules(S);
   if (S.mode === 'play') {
     S.time++;
     if (S.endless) endlessStep(S, D, fx);
@@ -216,7 +220,7 @@ const sound = {
     o.connect(g).connect(this.ctx.destination); o.start(at); o.stop(at + len);
   },
   fx(name) {
-    if (!this.ctx || this.muted) return;
+    if (!this.ctx || this.muted || this.ctx.state !== 'running') return;
     const t = this.ctx.currentTime, seq = (fs, d, v) => fs.forEach((f, i) => this.note(f, t + i * d, d * 1.6, v));
     ({
       click: () => this.note(1500, t, 0.03, 0.03),
@@ -489,10 +493,11 @@ function beam(p) {
 }
 const trace = (g, pts) => { g.beginPath(); pts.forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.closePath(); };
 
+const camera = (x, y) => [Math.round(Math.max(0, Math.min(WORLD_W - W, x - W / 2))), Math.round(Math.max(0, Math.min(WORLD_H - H, y - H / 2)))];
+
 function draw() {
   const g = screen2d, p = S.p, title = S.mode === 'title';
-  const look = title ? [512 + Math.sin(S.t / 700) * 260, 640 + Math.cos(S.t / 900) * 250] : [p.x, p.y - 8];
-  const cx = Math.round(Math.max(0, Math.min(WORLD_W - W, look[0] - W / 2))), cy = Math.round(Math.max(0, Math.min(WORLD_H - H, look[1] - H / 2)));
+  const [cx, cy] = title ? camera(512 + Math.sin(S.t / 700) * 260, 640 + Math.cos(S.t / 900) * 250) : camera(p.x, p.y - 8);
   const seen = (x, y, w, h) => x < cx + W && x + w > cx && y < cy + H && y + h > cy;
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(terrain, cx, cy, W, H, 0, 0, W, H);
@@ -500,10 +505,10 @@ function draw() {
   for (const l of S.litter) { const img = LITTER[l.kind]; blit(g, img, l.x - img.width / 2, l.y - img.height + 2); }
 
   // Alles Stehende nach Fußpunkt sortiert zeichnen
-  const items = [];
+  const items = [], covered = [p, ...S.kids, ...S.litter], ray = p.on ? beam(p) : null;
   for (const [img, x, y] of SCENERY) if (seen(x, y - img.height, img.width, img.height)) items.push([y, () => {
-    // Baumkronen werden durchsichtig, wenn jemand dahinter steht
-    const hides = trees.includes(img) && [p, ...S.kids].some(o => o.y < y && o.y > y - img.height + 4 && Math.abs(o.x - x - 19) < 19);
+    // Baumkronen werden durchsichtig, wenn jemand oder Müll dahinter ist
+    const hides = trees.includes(img) && covered.some(o => o.y < y && o.y > y - img.height + 4 && Math.abs(o.x - x - 19) < 19);
     if (hides) g.globalAlpha = 0.4;
     g.drawImage(img, x, y - img.height); g.globalAlpha = 1;
   }]);
@@ -527,15 +532,19 @@ function draw() {
   pool(5 * T + 118, 7 * T, 90, 0.3); pool(37 * T + 62, 41 * T, 60, 0.28); pool(23.7 * T, 27 * T, 56, 0.3); // angestrahlte Wahrzeichen
   if (!title) pool(p.x, p.y - 8, 24, 0.3);
   if (S.flash) pool(S.flash.x, S.flash.y, 60 + S.flash.t, 0.5);
-  if (p.on) { ng.save(); ng.translate(-cx, -cy); for (const [w, k] of [[1, 0.6], [0.7, 0.6]]) { const pts = beam(p); ng.fillStyle = `rgba(0,0,0,${k})`; trace(ng, pts.map(([x, y]) => [pts[0][0] + (x - pts[0][0]) * w, pts[0][1] + (y - pts[0][1]) * w])); ng.fill(); } ng.restore(); }
+  if (ray) { ng.save(); ng.translate(-cx, -cy); for (const [w, k] of [[1, 0.6], [0.7, 0.6]]) { const pts = ray; ng.fillStyle = `rgba(0,0,0,${k})`; trace(ng, pts.map(([x, y]) => [pts[0][0] + (x - pts[0][0]) * w, pts[0][1] + (y - pts[0][1]) * w])); ng.fill(); } ng.restore(); }
   g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(night, 0, 0); g.translate(-cx, -cy);
-  if (p.on) { g.fillStyle = 'rgba(255,226,130,.2)'; trace(g, beam(p)); g.fill(); }
+  if (ray) { g.fillStyle = 'rgba(255,226,130,.2)'; trace(g, ray); g.fill(); }
   for (const [x, y] of LAMPS) { g.fillStyle = '#fff3c4'; g.fillRect(Math.round(x) - 2, Math.round(y) - 25, 5, 4); }
+  // Müll blitzt ab und zu auf, auch im Dunkeln und hinter Häusern. Am Ende einer Nacht öfter.
+  const every = allCalm(S) ? 45 : 150;
+  g.fillStyle = '#fff3c4';
+  for (const l of S.litter) if (!title && seen(l.x - 3, l.y - 6, 6, 6) && (S.t + l.x * 7 + l.y * 13) % every < 12) { g.fillRect(l.x - 2, l.y - 3, 5, 1); g.fillRect(l.x, l.y - 5, 1, 5); }
 
   for (const k of S.kids) {
     if (k.gone >= 110 || !seen(k.x - 10, k.y - 20, 20, 24)) continue;
     const x = Math.round(k.x), y = Math.round(k.y);
-    if (k.scare > 2 && !k.gone) { g.fillStyle = INK; g.fillRect(x - 8, y - 21, 16, 4); g.fillStyle = '#ffd257'; g.fillRect(x - 7, y - 20, Math.round(14 * k.scare / difficulty(S.stage).scare), 2); }
+    if (k.scare > 2 && !k.gone) { g.fillStyle = INK; g.fillRect(x - 8, y - 21, 16, 4); g.fillStyle = '#ffd257'; g.fillRect(x - 7, y - 20, Math.round(14 * k.scare / rules(S).scare), 2); }
     if (k.sayT > 0 && !title && y - 28 > cy + 28) text(g, k.say, x, y - 28, k.gone ? '#ffd257' : '#ffffff', 1, 0.5);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
@@ -563,6 +572,11 @@ function hud(g, cx, cy) {
   text(g, S.endless ? 'PUNKTE ' + points(S) : 'GANGS ' + done + '/' + GANGS.length, 94, 7, '#ffffff');
   text(g, S.endless ? 'STUFE ' + S.stage + '  ' + clock(S.time) : clock(S.time), 94, 17, '#ffffff');
 
+  if (paused) {
+    g.fillStyle = 'rgba(18,16,42,.7)'; g.fillRect(0, half - 52, W, 112);
+    text(g, 'PAUSE', mid, half - 34, '#ffd257', 3, 0.5); records(half + 50);
+    return;
+  }
   if (S.mode === 'play') {
     if (S.toastT > 0) text(g, S.toast, mid, H - 26, '#ffd257', 1, 0.5);
     else if (allCalm(S)) text(g, 'JETZT NOCH DEN RESTLICHEN MÜLL!', mid, H - 26, '#ffd257', 1, 0.5);
@@ -588,10 +602,10 @@ function hud(g, cx, cy) {
 // ---------- 5 Eingabe und Schleife ----------
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* privater Modus */ } } };
 const best = { night: Number(store.get('potsdam-nacht-best')) || 0, endless: Number(store.get('potsdam-nacht-endlos')) || 0 };
-let S = newGame('title');
+let S = newGame('title'), paused = false;
 sound.muted = store.get('potsdam-nacht-muted') === '1';
 
-const el = id => document.getElementById(id), soundButton = el('sound'), menu = el('menu');
+const el = id => document.getElementById(id), soundButton = el('sound');
 const keys = {}, stick = { x: 0, y: 0, id: null, cx: 0, cy: 0, r: 1 }, lamp = { held: false, id: null };
 const input = () => ({ x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x, y: (keys.down ? 1 : 0) - (keys.up ? 1 : 0) + stick.y, light: !!keys.light || lamp.held });
 
@@ -599,36 +613,70 @@ const input = () => ({ x: (keys.right ? 1 : 0) - (keys.left ? 1 : 0) + stick.x, 
 let touch = null;
 const setTouch = on => { if (touch === on) return; touch = on; document.documentElement.classList.toggle('touch', on); resize(); };
 
-// Menü: die Beschriftung kommt aus der Pixelschrift
-const label = (button, s) => { const c = button.firstElementChild; c.width = textWidth(s, 1) + 4; c.height = 11; c.style.width = `calc(var(--k) * ${c.width}px)`; text(c.getContext('2d'), s, 2, 4, '#ffffff'); };
-label(el('night'), 'EINE NACHT'); label(el('endless'), 'ENDLOS');
-const showMenu = () => {
-  const open = S.mode === 'title' || (S.mode !== 'play' && !S.wait);
-  if (open === !menu.hidden) return;
-  menu.hidden = !open;
-  if (open) el(S.endless ? 'endless' : 'night').focus({ preventScroll: true });
+// Der Endlos-Rekord wird auch gesichert, wenn man mitten im Lauf aufhört oder die App schließt
+const saveEndless = () => {
+  if (!S.endless || S.mode === 'title' || points(S) <= best.endless) return;
+  best.endless = points(S); S.record = true; store.set('potsdam-nacht-endlos', best.endless);
 };
-const start = endless => { sound.unlock(); S = newGame('play', Date.now() >>> 0, endless); for (const k in keys) keys[k] = false; showMenu(); canvas.focus({ preventScroll: true }); };
-el('night').addEventListener('click', () => start(false));
-el('endless').addEventListener('click', () => start(true));
+
+// Menüs: Start (Titel und Spielende) und Pause. Die Beschriftung kommt aus der Pixelschrift.
+const label = (id, s) => { const c = el(id).firstElementChild; c.width = textWidth(s, 1) + 4; c.height = 11; c.style.width = `calc(var(--k) * ${c.width}px)`; text(c.getContext('2d'), s, 2, 4, '#ffffff'); };
+label('night', 'EINE NACHT'); label('endless', 'ENDLOS'); label('resume', 'WEITER'); label('quit', 'MENÜ');
+const openMenu = () => paused ? el('pausemenu') : S.mode === 'title' || (S.mode !== 'play' && !S.wait) ? el('menu') : null;
+const showMenus = () => {
+  const open = openMenu();
+  const playing = S.mode === 'play' && !paused;
+  if (el('pause').hidden === playing) el('pause').hidden = !playing;
+  for (const m of [el('menu'), el('pausemenu')]) {
+    if (m.hidden === (m !== open)) continue;
+    m.hidden = m !== open;
+    if (m === open) el(m.id === 'pausemenu' ? 'resume' : S.endless ? 'endless' : 'night').focus({ preventScroll: true });
+  }
+};
+const release = () => { for (const k in keys) keys[k] = false; letGo(); setLamp(false); last = 0; };
+const start = endless => { sound.unlock(); S = newGame('play', Date.now() >>> 0, endless); paused = false; release(); showMenus(); canvas.focus({ preventScroll: true }); };
+const pause = () => { if (S.mode !== 'play' || paused) return; paused = true; release(); saveEndless(); showMenus(); };
+const resume = () => { if (!paused) return; paused = false; release(); sound.unlock(); showMenus(); canvas.focus({ preventScroll: true }); };
+const quit = () => { saveEndless(); S = newGame('title'); paused = false; release(); showMenus(); };
+
+// Tasten auf dem Bildschirm lösen schon beim Loslassen des Fingers aus. So gehen sie auch,
+// wenn ein zweiter Finger noch auf dem Stick liegt oder Safari den Klick verschluckt.
+let tapped = -1e9;
+const onTap = (id, run) => {
+  const button = el(id);
+  button.addEventListener('click', e => { if (e.timeStamp - tapped > 500) run(); }); // sonst zählt derselbe Tipp doppelt
+  button.addEventListener('pointerup', e => {
+    const at = document.elementFromPoint(e.clientX, e.clientY);
+    if (e.pointerType !== 'touch' || !at || at.closest('button') !== button) return;
+    tapped = e.timeStamp; run();
+  });
+};
+onTap('night', () => start(false)); onTap('endless', () => start(true));
+onTap('resume', resume); onTap('quit', quit); onTap('pause', pause);
 
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'light', Enter: 'light' };
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) toggleSound();
+  if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (paused) resume(); else pause(); }
   if (!k) return;
   setTouch(false);
   if (k === 'light' && e.target.tagName === 'BUTTON') { if (e.repeat) e.preventDefault(); return; } // gehaltene Lampe startet kein neues Spiel
   e.preventDefault();
-  if (!menu.hidden) {
-    if (k === 'light') { if (!e.repeat) el(S.endless ? 'endless' : 'night').focus(); }
-    else el(k === 'left' || k === 'up' ? 'night' : 'endless').focus();
+  const menu = openMenu();
+  if (menu) { // Pfeile wählen, gehaltene Tasten aus dem Spiel zählen nicht
+    const [first, second] = menu.querySelectorAll('button');
+    if (!e.repeat) (k === 'light' ? (S.endless && menu.id === 'menu' ? second : first) : k === 'left' || k === 'up' ? first : second).focus();
     return;
   }
   keys[k] = true; sound.unlock();
 });
-addEventListener('keyup', e => { const k = KEYMAP[e.code]; if (k) keys[k] = false; });
+addEventListener('keyup', e => {
+  const k = KEYMAP[e.code];
+  if (k) keys[k] = false;
+  if (e.key === 'Meta') for (const key in keys) keys[key] = false; // macOS meldet bei gehaltener Befehlstaste kein Loslassen anderer Tasten
+});
 
 // Laufen: auf dem Stick oder irgendwo links im Bild, dann springt der Stick unter den Daumen
 const steer = e => {
@@ -643,14 +691,15 @@ const grab = (e, floating) => {
   if (floating) { el('stick').style.transform = `translate(${e.clientX - stick.cx}px,${e.clientY - stick.cy}px)`; stick.cx = e.clientX; stick.cy = e.clientY; }
   steer(e);
 };
-const letGo = () => { stick.id = null; stick.x = stick.y = 0; el('knob').style.transform = el('stick').style.transform = ''; };
-const setLamp = (on, id = null) => { lamp.held = on; lamp.id = id; el('light').classList.toggle('held', on); };
+function letGo() { stick.id = null; stick.x = stick.y = 0; el('knob').style.transform = el('stick').style.transform = ''; }
+function setLamp(on, id = null) { lamp.held = on; lamp.id = id; el('light').classList.toggle('held', on); }
+const shine = e => { if (lamp.id === null) setLamp(true, e.pointerId); }; // ein zweiter Finger übernimmt die Lampe nicht
 for (const [node, down] of [
   [el('stick'), e => grab(e, false)],
-  [el('light'), e => setLamp(true, e.pointerId)],
+  [el('light'), shine],
   [canvas, e => {
-    if (S.mode !== 'play' || e.pointerType === 'mouse') return;
-    if (e.clientX < innerWidth / 2) grab(e, true); else setLamp(true, e.pointerId);
+    if (S.mode !== 'play' || paused || e.pointerType === 'mouse') return;
+    if (e.clientX < innerWidth / 2) grab(e, true); else shine(e);
   }],
 ]) {
   node.addEventListener('pointerdown', e => { e.preventDefault(); node.setPointerCapture(e.pointerId); down(e); });
@@ -660,47 +709,60 @@ for (const [node, down] of [
     if (e.pointerId === lamp.id) setLamp(false);
   });
 }
-addEventListener('pointerdown', e => { if (e.pointerType === 'touch') setTouch(true); }, true);
-addEventListener('pointerup', () => sound.unlock()); // iOS gibt Ton erst beim Loslassen frei
+addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch') return;
+  setTouch(true);
+  if (e.isPrimary) { letGo(); setLamp(false); } // erster Finger auf dem Glas: falls ein Loslassen verloren ging, hängt nichts mehr
+}, true);
+addEventListener('pointerup', () => { if (!paused) sound.unlock(); }); // iOS gibt Ton erst beim Loslassen frei
 for (const t of ['contextmenu', 'gesturestart', 'dblclick']) addEventListener(t, e => e.preventDefault());
 document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 
-const showSound = () => { soundButton.setAttribute('aria-pressed', sound.muted); };
+const showSound = () => { soundButton.setAttribute('aria-pressed', sound.muted); soundButton.setAttribute('aria-label', sound.muted ? 'Ton an' : 'Ton aus'); };
 function toggleSound() { sound.muted = !sound.muted; store.set('potsdam-nacht-muted', sound.muted ? '1' : '0'); showSound(); }
-soundButton.addEventListener('click', () => { toggleSound(); sound.unlock(); if (menu.hidden) canvas.focus({ preventScroll: true }); });
+onTap('sound', () => { toggleSound(); if (!paused) sound.unlock(); if (!openMenu()) canvas.focus({ preventScroll: true }); });
 showSound();
 
 // Große Bildschirme (iPad, Rechner) zeigen mehr von der Stadt statt nur größere Pixel
 function resize() {
   const box = el('stage').getBoundingClientRect(), ratio = box.width / box.height, large = Math.min(innerWidth, innerHeight) >= 600;
-  if (ratio < 1.2) { W = large ? 270 : 200; H = Math.round(Math.max(180, Math.min(large ? 400 : 320, W / ratio))); }
-  else { H = large ? 232 : 200; W = Math.round(Math.max(240, Math.min(460, H * ratio))); }
-  const k = Math.min(box.width / W, box.height / H);
-  canvas.width = night.width = W; canvas.height = night.height = H;
-  canvas.style.width = W * k + 'px'; canvas.style.height = H * k + 'px';
+  if (!box.width || !box.height) return;
+  let w, h;
+  if (ratio < 1.2) { w = large ? 270 : 200; h = Math.round(Math.max(180, Math.min(large ? 400 : 320, w / ratio))); }
+  else { h = large ? 232 : 200; w = Math.round(Math.max(240, Math.min(460, h * ratio))); }
+  const k = Math.min(box.width / w, box.height / h);
+  if (w !== canvas.width || h !== canvas.height) { W = canvas.width = night.width = w; H = canvas.height = night.height = h; }
+  canvas.style.width = w * k + 'px'; canvas.style.height = h * k + 'px';
   el('stage').style.setProperty('--k', k);
   screen2d.imageSmoothingEnabled = false;
 }
-addEventListener('resize', resize);
+addEventListener('resize', () => { letGo(); setLamp(false); resize(); }); // nach dem Drehen liegt der Stick woanders
+if (window.ResizeObserver) new ResizeObserver(resize).observe(el('stage')); // iOS meldet die endgültige Größe oft erst nach dem resize-Ereignis
 setTouch(matchMedia('(pointer:coarse)').matches || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1));
 
 const fx = name => {
   sound.fx(name);
   if (name === 'win') { S.record = !best.night || S.time < best.night; if (S.record) { best.night = S.time; store.set('potsdam-nacht-best', S.time); } }
-  if (name === 'lose' && S.endless) { S.record = points(S) > best.endless; if (S.record) { best.endless = points(S); store.set('potsdam-nacht-endlos', points(S)); } }
+  if (name === 'lose') saveEndless();
 };
 let last = 0, rest = 0;
-const release = () => { for (const k in keys) keys[k] = false; letGo(); setLamp(false); last = 0; };
-addEventListener('blur', release);
-document.addEventListener('visibilitychange', () => { release(); if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume().catch(() => {}); });
+addEventListener('blur', () => { release(); pause(); });
+addEventListener('pagehide', saveEndless);
+document.addEventListener('visibilitychange', () => {
+  release();
+  if (document.hidden) pause();
+  if (!sound.ctx) return;
+  if (document.hidden) sound.ctx.suspend(); else if (!paused) sound.ctx.resume().catch(() => {});
+});
 
 function frame(now) {
   requestAnimationFrame(frame); // zuerst, damit ein Fehler die Schleife nicht beendet
   if (last) rest = Math.min(rest + now - last, 100);
   last = now;
+  if (paused) rest = 0;
   while (rest >= 1000 / 60) { step(S, input(), fx); rest -= 1000 / 60; }
-  showMenu();
-  sound.music(S.mode === 'play');
+  showMenus();
+  sound.music(S.mode === 'play' && !paused);
   draw();
 }
 requestAnimationFrame(frame);
