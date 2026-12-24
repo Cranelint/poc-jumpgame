@@ -10,7 +10,7 @@ const RIVER = [47, 53], BRIDGE = [29, 34]; // Zeilen des Wassers, Spalten der Br
 const AREAS = [ // Name, von Spalte/Zeile bis Spalte/Zeile
   ['PARK SANSSOUCI', 0, 0, 30, 21],
   ['HOLLÄNDISCHES VIERTEL', 30, 0, 64, 20],
-  ['BRANDENBURGER STRASSE', 0, 21, 64, 32],
+  ['BRANDENBURGER STRASSE', 0, 20, 64, 32],
   ['LUSTGARTEN', 0, 32, 29, 47],
   ['ALTER MARKT', 29, 32, 64, 47],
   ['LANGE BRÜCKE', 29, 47, 34, 53],
@@ -149,7 +149,7 @@ function step(S, input, fx) {
       S.picked++; fx('pick'); return false;
     });
     const area = AREAS.findIndex(([, x0, y0, x1, y1]) => p.x >= x0 * T && p.x < x1 * T && p.y >= y0 * T && p.y < y1 * T);
-    if (area !== S.area) { S.area = area; S.banner = 130; }
+    if (area >= 0 && area !== S.area) { S.area = area; S.banner = 130; }
   }
 
   for (const k of S.kids) {
@@ -566,7 +566,7 @@ function hud(g, cx, cy) {
   if (S.mode === 'play') {
     if (S.toastT > 0) text(g, S.toast, mid, H - 26, '#ffd257', 1, 0.5);
     else if (allCalm(S)) text(g, 'JETZT NOCH DEN RESTLICHEN MÜLL!', mid, H - 26, '#ffd257', 1, 0.5);
-    if (S.banner > 0) text(g, AREAS[S.area][0], mid, 34, '#ffd257', textWidth(AREAS[S.area][0], 2) < W - 16 ? 2 : 1, 0.5);
+    if (S.banner > 0 && AREAS[S.area]) text(g, AREAS[S.area][0], mid, 34, '#ffd257', textWidth(AREAS[S.area][0], 2) < W - 16 ? 2 : 1, 0.5);
     // Pfeil zum nächsten Ziel außerhalb des Bildes
     const kids = S.kids.filter(k => !k.gone), goals = kids.length ? kids : S.litter;
     const goal = goals.reduce((b, o) => !b || Math.hypot(o.x - p.x, o.y - p.y) < Math.hypot(b.x - p.x, b.y - p.y) ? o : b, null);
@@ -695,12 +695,12 @@ addEventListener('blur', release);
 document.addEventListener('visibilitychange', () => { release(); if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume().catch(() => {}); });
 
 function frame(now) {
+  requestAnimationFrame(frame); // zuerst, damit ein Fehler die Schleife nicht beendet
   if (last) rest = Math.min(rest + now - last, 100);
   last = now;
   while (rest >= 1000 / 60) { step(S, input(), fx); rest -= 1000 / 60; }
   showMenu();
   sound.music(S.mode === 'play');
   draw();
-  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
