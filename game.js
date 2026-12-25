@@ -17,7 +17,7 @@ const SWEEP_SPEED = 0.7, SWEEP_REST = 50, RAVE_COINS = 6; // Kehrmaschine: Tempo
 const COFFEE = 'https://buymeacoffee.com/birkenbyte'; // Unterstützerlink im Hauptmenü. Leer heißt: kein Link. Derselbe Link steht im Heft (index.html) und in ueber.html
 // Online-Bestenliste (Supabase, siehe backend/bestenliste.sql). Der Schlüssel ist öffentlich und darf nur
 // zwei Funktionen aufrufen: eintragen und die besten Einträge lesen. Ohne url gibt es keine Bestenliste.
-const BOARD = { url: 'https://mvejhcifvgjhmucrknlo.supabase.co', key: 'sb_publishable_-qwni9nfdjwE-LIwKzRuyg_cAgfRyVv' };
+const BOARD = { url: 'https://mvejhcifvgjhmucrknlo.supabase.co', key: 'sb_publishable_-qwni9nfdjwE-LIwKzRuyg_cAgfRyVv' }; // gitleaks:allow, öffentlicher Schlüssel (publishable), kein Geheimnis
 
 // Anlässe: dieselbe Karte, andere Nacht
 const EVENTS = {

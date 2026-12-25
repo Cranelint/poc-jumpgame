@@ -133,7 +133,7 @@ In der Kartenwahl lässt sich der Anlass umschalten. Er gilt für jede Karte und
 Nach einer Runde kann man sich mit einem Namen aus 2 bis 10 Zeichen eintragen. Das Hauptmenü zeigt die zehn besten Einträge für „Eine Nacht“ und für „Endlos“, über alle Karten hinweg.
 
 - Gespeichert werden nur Name, Punkte, Welle, Karte, Modus, Anlass und Zeitpunkt. Der Eintrag ist für alle sichtbar. Niemand wird angemeldet, und ohne Tipp auf „Eintragen“ oder „Bestenliste“ geht keine Anfrage hinaus.
-- Die Liste liegt in einem Supabase-Projekt in Frankfurt. Das Schema steht in `backend/bestenliste.sql`. Die Tabelle ist von außen nicht erreichbar, das Spiel darf nur zwei Funktionen aufrufen. Der Schlüssel in `game.js` ist dafür gedacht, öffentlich zu sein.
+- Die Liste liegt in einem Supabase-Projekt in Frankfurt. Das Schema steht in `backend/bestenliste.sql`. Die Tabelle ist von außen nicht erreichbar, das Spiel darf nur zwei Funktionen aufrufen. Der Schlüssel in `game.js` ist dafür gedacht, öffentlich zu sein. Die Zeile trägt deshalb die Marke `gitleaks:allow`, sonst bricht `veroeffentlichen.sh` an der Gitleaks-Prüfung ab.
 - Die Liste ist ein Spaß und kein Wettkampf: Punkte werden nur grob auf Plausibilität geprüft. Ein kleiner Wortfilter und eine Bremse gegen massenhafte Einträge sind eingebaut.
 - Ist die Liste nicht erreichbar, läuft das Spiel normal weiter. Im kostenlosen Supabase-Tarif pausiert ein Projekt nach einer Woche ohne Zugriffe und muss dann im Supabase-Dashboard wieder gestartet werden.
 - Ohne `url` in `BOARD` in `game.js` verschwindet die Bestenliste ganz aus dem Spiel.
