@@ -1,7 +1,7 @@
 /* Potsdam bei Nacht: macht das Spiel offline spielbar und als App installierbar.
    Online wird immer zuerst das Netz gefragt, damit eine neue Fassung sofort ankommt.
    Ohne Netz, oder wenn es länger als vier Sekunden braucht, kommt die Kopie vom Gerät. */
-const CACHE = 'potsdam-nacht-4';
+const CACHE = 'potsdam-nacht-5';
 const FILES = ['./', 'spiel.css', 'seiten.css', 'art.js', 'maps.js', 'facts.js', 'game.js', 'quellen.html', 'ueber.html', 'manifest.webmanifest', 'favicon.svg', 'icon.png', 'icon-192.png', 'icon-512.png', 'icon-maskable.png'];
 
 // Manche Hoster leiten quellen.html auf /quellen um. Eine umgeleitete Antwort nimmt der Browser für einen Seitenaufruf

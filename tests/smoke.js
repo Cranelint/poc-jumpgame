@@ -74,7 +74,9 @@ async function tour(browser, url, name, options) {
   check(await page.evaluate(() => !!ui.prev && ui.prev.key === ui.done.key), name + ': Am Ende stehen beide Verläufe derselben Nacht nebeneinander');
   await press('home'); await page.waitForSelector('#menu:not([hidden])');
   await press('heft-menu'); await page.waitForSelector('#heft:not([hidden])'); await press('heftclose'); await page.waitForSelector('#menu:not([hidden])');
-  for (const file of ['quellen.html', 'ueber.html']) { const res = await page.goto(url + file); check(res.status() === 200 && await page.locator('h1').count() === 1, name + ': ' + file + ' lädt'); if (file === 'quellen.html') { await shot('12-quellen'); check(await page.locator('li').count() === 42, name + ': 42 Entdeckungen mit Quelle'); } }
+  check(await page.locator('#heft .foot a[href="https://birkenbyte.com/impressum/"]').count() === 1 && await page.locator('#heft .foot a[href="https://birkenbyte.com/potsdam-bei-nacht/datenschutz/"]').count() === 1, name + ': Im Heft stehen Impressum und Datenschutz');
+  for (const file of ['quellen.html', 'ueber.html']) { const res = await page.goto(url + file); check(res.status() === 200 && await page.locator('h1').count() === 1, name + ': ' + file + ' lädt'); if (file === 'quellen.html') { await shot('12-quellen'); check(await page.locator('li').count() === 42, name + ': 42 Entdeckungen mit Quelle'); }
+    else check(await page.locator('a[href="https://birkenbyte.com/impressum/"]').count() === 1 && await page.locator('a[href="https://birkenbyte.com/potsdam-bei-nacht/datenschutz/"]').count() === 1 && await page.locator('a[href="https://birkenbyte.com/potsdam-bei-nacht/support/"]').count() === 1, name + ': Projektseite nennt Impressum, Datenschutz und Hilfe'); }
   check(errors.length === 0, name + ': keine Fehler in der Konsole' + (errors.length ? ': ' + errors.slice(0, 3).join(' | ') : ''));
   await context.close();
 }
