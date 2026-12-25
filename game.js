@@ -10,6 +10,19 @@ const COP_TIME = 11 * 60, COP_SPEED = 2, COP_RANGE = 46, MAX_CALLS = 3;
 const SCRUB = 40;                                 // so lange steht man vor einem Graffiti, bis es weg ist
 const CLUB_EVERY = [0, 1200, 780, 480];           // Jugendclub: alle 20, 13 oder 8 Sekunden steigt jemand aus
 const COFFEE = '';                                // Spendenlink, zum Beispiel von Ko-fi. Leer heißt: kein Link im Menü
+// Online-Bestenliste (Supabase, siehe backend/bestenliste.sql). Der Schlüssel ist öffentlich und darf nur
+// zwei Funktionen aufrufen: eintragen und die besten Einträge lesen. Ohne url gibt es keine Bestenliste.
+const BOARD = { url: 'https://mvejhcifvgjhmucrknlo.supabase.co', key: 'sb_publishable_-qwni9nfdjwE-LIwKzRuyg_cAgfRyVv' };
+
+// Anlässe: dieselbe Karte, andere Nacht
+const EVENTS = {
+  none: { name: 'NORMALE NACHT', sub: '' },
+  silvester: { name: 'SILVESTER', sub: 'BÖLLER UND RAKETEN: MÜLL FÄLLT VOM HIMMEL', first: 5 },
+  sommer: { name: 'SOMMERNACHT', sub: 'HELL UND VOLL: EINE GANG MEHR IST UNTERWEGS', first: 4 },
+};
+const EVENT_IDS = Object.keys(EVENTS);
+// Welche Gangs heute unterwegs sind: An Silvester ist die Böller-Bande immer dabei, im Sommer der Grill-Trupp
+const gangTypes = S => { const g = EVENTS[S.event].first; return g === undefined ? M.types : [g, ...M.types.filter(t => t !== g)]; };
 
 // Jede Welle wird etwas schwerer
 const difficulty = n => ({
@@ -24,6 +37,7 @@ const difficulty = n => ({
 const rules = S => {
   const D = difficulty(S.wave), u = S.up;
   if (!S.endless) D.litter *= 1.35; // „Eine Nacht“ ist gemächlicher
+  if (S.event === 'sommer') { D.gangs = Math.min(M.maxGangs + 1, D.gangs + 1); D.scare *= 0.85; } // laue Nacht: eine Gang mehr, im Hellen flüchten sie aber eher
   D.gangs = Math.max(2, D.gangs - u.street); D.pause *= 1 + 0.35 * u.street;
   D.litter *= 1 + 0.12 * u.club;
   return D;
@@ -132,19 +146,20 @@ function addGang(S, g, [hx, hy], size, fresh = false) {
   }
   for (let i = 0; i < START_LITTER; i++) drop(S, g, ...near());
 }
-function newGame(mode, seed = 7, endless = false) {
+function newGame(mode, seed = 7, endless = false, event = 'none') {
   const S = {
-    mode, seed, endless, t: 0, time: 0, wait: 0, wave: 1, waveT: 0, bonus: 0, picked: 0, chased: 0, coins: 0, calls: 1, radioBuys: 0, spawn: 0, nextId: 0,
+    mode, seed, endless, event, t: 0, time: 0, wait: 0, wave: 1, waveT: 0, bonus: 0, picked: 0, chased: 0, coins: 0, calls: 1, radioBuys: 0, spawn: 0, nextId: 0,
     area: '', banner: 0, toast: [], toastT: 0, record: false, flash: null,
     up: { scooter: 0, lamp: 0, grab: 0, street: 0, club: 0, wall: 0 }, won: 0, found: [], flood: M.lights.map(() => -FLOOD_REST), cops: [], copT: 0, radios: [],
     p: { x: M.start[0] * T, y: M.start[1] * T, aim: -Math.PI / 2, step: 0, dir: 'up', battery: BATTERY, on: false, empty: false },
     gangs: [], kids: [], litter: [],
   };
-  if (mode === 'title') M.spots.slice(0, 6).forEach((spot, i) => addGang(S, M.types[i], spot, 3)); // Kulisse für das Menü
-  else { // zwei Gangs zum Auftakt, nicht direkt am Start
-    const far = M.spots.filter(([x, y]) => Math.hypot(x * T - S.p.x, y * T - S.p.y) > 200);
-    for (let i = 0; i < 2; i++) addGang(S, M.types[(seed + i) % M.types.length], far.splice(Math.floor(rnd(S) * far.length), 1)[0], 3);
-    say(S, ['WELLE 1']);
+  const types = gangTypes(S);
+  if (mode === 'title') M.spots.slice(0, 6).forEach((spot, i) => addGang(S, types[i], spot, 3)); // Kulisse für das Menü
+  else { // zwei Gangs zum Auftakt, nicht direkt am Start. An besonderen Nächten ist die passende Gang die erste.
+    const far = M.spots.filter(([x, y]) => Math.hypot(x * T - S.p.x, y * T - S.p.y) > 200), from = event === 'none' ? seed : 0;
+    for (let i = 0; i < 2; i++) addGang(S, types[(from + i) % types.length], far.splice(Math.floor(rnd(S) * far.length), 1)[0], 3);
+    say(S, event === 'none' ? ['WELLE 1'] : ['WELLE 1', EVENTS[event].name]);
   }
   return S;
 }
@@ -163,7 +178,7 @@ function spawnStep(S, D) {
   const apart = M.spots.filter(([x, y]) => !S.gangs.some(o => Math.hypot(o.x - x * T, o.y - y * T) < 90));
   let spots = apart.filter(unseen);
   if (!spots.length) spots = apart.filter(s => away(s) > 130).sort((a, b) => away(b) - away(a)).slice(0, 1); // großes Bild: am fernsten Ort
-  const names = M.types.filter(g => active.length >= M.types.length || !active.some(o => o.g === g));
+  const types = gangTypes(S), names = types.filter(g => active.length >= types.length || !active.some(o => o.g === g));
   if (spots.length) addGang(S, names[Math.floor(rnd(S) * names.length)], spots[Math.floor(rnd(S) * spots.length)], D.size, true);
 }
 
@@ -210,7 +225,7 @@ function buy(S, id) {
   return 'ok';
 }
 function endWave(S, fx) {
-  S.bonus = 3 + S.wave; S.coins += S.bonus; S.p.on = false; S.wait = 50;
+  S.bonus = 3 + S.wave + (S.event === 'silvester' ? 3 : 0); S.coins += S.bonus; // Silvester ist härter und bringt mehr Taler S.p.on = false; S.wait = 50;
   if (!S.endless && S.wave >= NIGHT_WAVES) { S.mode = 'win'; fx('win'); } else { S.mode = 'shop'; fx('wave'); }
 }
 function nextWave(S) {
@@ -269,6 +284,11 @@ function step(S, input, fx) {
       fx('radio'); return false;
     });
     if (input.call) callPolice(S, fx);
+    // Silvester: Raketenreste fallen vom Himmel, mit jeder Welle öfter
+    if (S.event === 'silvester' && S.time % Math.round(Math.max(240, 500 - 20 * S.wave) * (S.endless ? 1 : 1.3)) === 0) {
+      const at = place(S, 30, 240);
+      if (at) { S.litter.push({ x: at[0], y: at[1], kind: 'bang' }); S.flash = { x: at[0], y: at[1], t: 16 }; fx('bang'); }
+    }
     // Jugendclub: Ab und zu steigt jemand von selbst aus
     if (S.up.club && S.time % CLUB_EVERY[S.up.club] === 0) {
       const awake = S.kids.filter(k => !k.gone && !k.born);
@@ -461,7 +481,7 @@ function draw() {
   items.sort((a, b) => a[0] - b[0]).forEach(i => i[1]());
 
   // Nacht darüberlegen und Licht ausschneiden
-  ng.globalCompositeOperation = 'source-over'; ng.clearRect(0, 0, W, H); ng.fillStyle = 'rgba(16,13,48,.8)'; ng.fillRect(0, 0, W, H);
+  ng.globalCompositeOperation = 'source-over'; ng.clearRect(0, 0, W, H); ng.fillStyle = S.event === 'sommer' ? 'rgba(34,24,66,.58)' : 'rgba(16,13,48,.8)'; ng.fillRect(0, 0, W, H);
   ng.globalCompositeOperation = 'destination-out';
   const pool = (x, y, r, k) => { for (const f of [1, 0.72, 0.45]) { ng.fillStyle = `rgba(0,0,0,${k})`; ng.beginPath(); ng.arc(Math.round(x - cx), Math.round(y - cy), r * f, 0, 7); ng.fill(); } };
   for (const [x, y] of M.lamps) if (seen(x - 60, y - 70, 120, 120)) pool(x, y - 14, 50, 0.34);
@@ -501,7 +521,56 @@ function draw() {
     if (k.sayT > 0 && !title && y - 28 > cy + 38) text(g, k.say, x, y - 28, k.gone ? '#ffd257' : '#ffffff', 1, 0.5);
   }
   g.setTransform(1, 0, 0, 1, 0, 0);
+  sky(g);
   hud(g, cx, cy);
+}
+
+// Anlässe am Himmel: Feuerwerk an Silvester, Glühwürmchen in der Sommernacht. Nur Zierde, aus der Spielzeit berechnet.
+function sky(g) {
+  if (S.event === 'silvester') for (let i = 0; i < 3; i++) {
+    const t = S.t + i * 53, n = Math.floor(t / 150), age = t % 150;
+    if (age > 46) continue;
+    const x = 12 + noise(n, i + 1) * (W - 24), y = 30 + noise(i + 1, n) * H * 0.45, rad = 3 + age * 0.45, fall = age * age * 0.006;
+    g.fillStyle = ['#ff5fa2', '#ffd257', '#4de1ff', '#9dff4d'][Math.floor(noise(n, n + i) * 4)]; g.globalAlpha = 1 - age / 46;
+    for (let a = 0; a < 14; a++) g.fillRect(Math.round(x + Math.cos(a * 0.449) * rad), Math.round(y + Math.sin(a * 0.449) * rad + fall), 2, 2);
+    for (let a = 0; a < 7; a++) g.fillRect(Math.round(x + Math.cos(a * 0.898) * rad * 0.55), Math.round(y + Math.sin(a * 0.898) * rad * 0.55 + fall), 1, 1);
+  }
+  if (S.event === 'sommer') {
+    g.fillStyle = '#eaff8a';
+    for (let i = 0; i < 16; i++) if ((Math.floor(S.t / 24) + i * 5) % 7 < 3) g.fillRect(Math.round(noise(i, 3) * W + Math.sin(S.t / 80 + i) * 9), Math.round(noise(3, i) * H + Math.cos(S.t / 110 + i * 2) * 7), 1, 1);
+  }
+  g.globalAlpha = 1;
+}
+
+// Einführung: sechs kurze Zeilen mit Bild, passend zu Tasten oder Bildschirmtasten
+const HELP = () => [
+  [fritz.down[0], touch ? 'LAUFEN: STICK ODER DAUMEN LINKS' : 'LAUFEN: PFEILTASTEN ODER WASD', 'DER GELBE PFEIL ZEIGT ZUR NÄCHSTEN GANG'],
+  [kidSprites[0].front[0], 'GANGS ANLEUCHTEN, BIS SIE ABHAUEN', touch ? 'ROTE TASTE HALTEN. DER AKKU LÄDT NACH' : 'LEERTASTE HALTEN. DER AKKU LÄDT NACH'],
+  [LITTER.pizza, 'MÜLL EINSAMMELN: DRÜBERLAUFEN', 'GRAFFITI: KURZ DAVOR STEHEN BLEIBEN'],
+  [cop.front[0], touch ? 'BLAUE TASTE RUFT DIE POLIZEI' : 'TASTE E RUFT DIE POLIZEI', 'ZWEI STREIFEN VERJAGEN GANGS IN DER NÄHE'],
+  [coin, 'NACH JEDER WELLE: SHOP FÜR DEINE TALER', 'VORBEUGEN HÄLT SPÄTERE WELLEN KLEIN'],
+  [LITTER.can, 'MÜLLBALKEN VOLL: DIE NACHT IST VERLOREN', touch ? 'ALS APP: TEILEN, DANN ZUM HOME-BILDSCHIRM' : 'ESC IST PAUSE, M SCHALTET DEN TON'],
+];
+function helpScreen(g, center, mid, half) {
+  const top = Math.max(5, half - 94), x0 = Math.max(4, mid - 96), gap = H < 190 ? 18 : 20;
+  center('SO GEHT ES', top, '#ffd257', 2);
+  HELP().forEach(([img, a, b], i) => {
+    const y = top + 19 + i * gap;
+    blit(g, img, Math.round(x0 + 8 - img.width / 2), Math.round(y + 8 - img.height / 2));
+    text(g, a, x0 + 19, y, '#ffffff'); text(g, b, x0 + 19, y + 9, '#b9b4d6');
+  });
+}
+function boardScreen(g, center, mid, half) {
+  const b = ui.board, top = Math.max(5, half - 84), x0 = mid - 94;
+  center('BESTENLISTE: ' + (b.endless ? 'ENDLOS' : 'EINE NACHT'), top, '#ffd257', 2);
+  if (b.rows === null) return center('LÄDT ...', top + 50);
+  if (b.rows === 'error') { center('GERADE NICHT ERREICHBAR', top + 44); center('BITTE SPÄTER NOCH EINMAL VERSUCHEN', top + 56, '#b9b4d6'); return; }
+  if (!b.rows.length) { center('NOCH NIEMAND EINGETRAGEN', top + 44); center('SPIEL EINE RUNDE UND TRAG DICH EIN', top + 56, '#b9b4d6'); return; }
+  b.rows.slice(0, 10).forEach((row, i) => {
+    const y = top + 18 + i * 10, col = i ? '#ffffff' : '#ffd257';
+    text(g, String(i + 1), x0 + 9, y, col, 1, 1); text(g, String(row.name).slice(0, 10), x0 + 14, y, col); text(g, String(row.points), x0 + 106, y, col, 1, 1);
+    text(g, (MAPS[row.map] || { name: '' }).name, x0 + 112, y, '#b9b4d6'); text(g, 'W' + row.wave, x0 + 188, y, '#b9b4d6', 1, 1);
+  });
 }
 
 function hud(g, cx, cy) {
@@ -509,16 +578,18 @@ function hud(g, cx, cy) {
   const center = (s, y, col = '#ffffff', k = 1) => text(g, s, mid, y, col, k > 1 && textWidth(s, k) > W - 12 ? k - 1 : k, 0.5);
   const veil = (y, h, a = 0.7) => { g.fillStyle = `rgba(18,16,42,${a})`; g.fillRect(0, y, W, h); };
   if (S.mode === 'title') {
-    veil(0, H, 0.45);
+    veil(0, H, ui.help || ui.board ? 0.82 : 0.45);
+    if (ui.help) return helpScreen(g, center, mid, half);
+    if (ui.board) return boardScreen(g, center, mid, half);
     const top = half - 74;
-    center('POTSDAM', top, '#ffd257', 5); center('BEI NACHT', top + 33, '#ffffff', 3);
     if (ui.mode === null) {
+      center('POTSDAM', top, '#ffd257', 5); center('BEI NACHT', top + 33, '#ffffff', 3);
       center('GANGS MÜLLEN UND SPRÜHEN ALLES ZU.', top + 60); center('LEUCHTE SIE AN, RÄUM AUF, BEUGE VOR.', top + 70);
-      center(touch ? 'LINKS LAUFEN, RECHTS LEUCHTEN' : 'PFEILE LAUFEN, LEERTASTE LEUCHTET', half + 50);
-      center(touch ? 'BLAUE TASTE RUFT DIE POLIZEI' : 'TASTE E RUFT DIE POLIZEI', half + 60);
+      center(touch ? 'LINKS LAUFEN, RECHTS LEUCHTEN' : 'PFEILE LAUFEN, LEERTASTE LEUCHTET', half + 66);
     } else {
-      center((ui.mode ? 'ENDLOS' : 'EINE NACHT') + ': WO GEHT ES HIN?', top + 58, '#ffd257');
-      center(MAPS[M.id].sub, half + 72);
+      center((ui.mode ? 'ENDLOS' : 'EINE NACHT') + ': WO GEHT ES HIN?', half - 76, '#ffd257');
+      center(MAPS[M.id].sub, half + 48);
+      if (ui.event !== 'none') center(EVENTS[ui.event].sub, half + 58, '#ffd257');
     }
     return;
   }
@@ -558,7 +629,9 @@ function hud(g, cx, cy) {
     }
     return;
   }
-  veil(half - 66, 134);
+  const sendable = !!BOARD.url && points(S) > 0;
+  veil(half - 66, sendable ? 146 : 134);
+  if (sendable && !S.wait) center(ui.note || 'NAME UND PUNKTE SIND FÜR ALLE SICHTBAR', half + 66, ui.sent ? '#ffd257' : '#b9b4d6');
   const y = half - 58, win = S.mode === 'win';
   center(win ? M.name + ' SCHLÄFT' : 'ALLES VERMÜLLT', y, win ? '#ffd257' : '#f0655a', 2);
   center(points(S) + ' PUNKTE, WELLE ' + S.wave, y + 20);
@@ -574,11 +647,14 @@ const save = (() => { try { return JSON.parse(store.get('potsdam-nacht')) || {};
 save.maps = save.maps || {};
 for (const id of MAP_IDS) save.maps[id] = Object.assign({ night: 0, endless: 0, found: [] }, save.maps[id]);
 if (!save.moved) { save.maps.stadt.endless = Math.max(save.maps.stadt.endless, Number(store.get('potsdam-nacht-endlos')) || 0); save.moved = true; } // Rekord aus der ersten Fassung
+save.tips = save.tips || {}; // Tipps, die schon einmal gezeigt wurden
 const persist = () => store.set('potsdam-nacht', JSON.stringify(save));
 
-const ui = { mode: null, last: false, map: MAP_IDS.includes(save.last) ? save.last : 'stadt', note: '' }; // mode: null Hauptmenü, sonst gewählter Modus (true = endlos)
+// mode: null Hauptmenü, sonst gewählter Modus (true = endlos). help: Einführung offen, bei der ersten Runde mit dem Ziel danach.
+// board: offene Bestenliste. sent: Diese Runde steht schon in der Bestenliste.
+const ui = { mode: null, last: false, map: MAP_IDS.includes(save.last) ? save.last : 'stadt', event: EVENT_IDS.includes(save.event) ? save.event : 'none', note: '', help: null, board: null, sent: false, sending: false, asked: -1e9 };
 useMap(ui.map);
-let S = newGame('title'), paused = false;
+let S = newGame('title', 7, false, ui.event), paused = false;
 sound.muted = store.get('potsdam-nacht-muted') === '1';
 
 const el = id => document.getElementById(id), soundButton = el('sound');
@@ -612,10 +688,12 @@ function label(button, rows) {
 }
 const addButton = (menu, id, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.append(document.createElement('canvas')); el(menu).append(b); return b; };
 for (const id of MAP_IDS) addButton('maps', 'map-' + id);
-addButton('maps', 'back', 'wide');
+addButton('maps', 'event', 'small'); addButton('maps', 'back', 'small');
 for (const item of SHOP) addButton('shop', 'buy-' + item.id, item.care ? 'care' : '');
 addButton('shop', 'next', 'go');
-for (const [id, s] of [['night', 'EINE NACHT'], ['endless', 'ENDLOS'], ['resume', 'WEITER'], ['quit', 'MENÜ'], ['again', 'NOCHMAL'], ['home', 'MENÜ'], ['back', 'ZURÜCK'], ['next', 'WEITER']]) label(el(id), [[s]]);
+for (const [id, s] of [['night', 'EINE NACHT'], ['endless', 'ENDLOS'], ['help', 'SO GEHT ES'], ['board', 'BESTENLISTE'], ['resume', 'WEITER'], ['quit', 'MENÜ'], ['again', 'NOCHMAL'], ['home', 'MENÜ'],
+  ['send', 'EINTRAGEN'], ['back', 'ZURÜCK'], ['next', 'WEITER'], ['close', 'ZURÜCK']]) label(el(id), [[s]]);
+if (!BOARD.url) { el('board').hidden = true; el('help').classList.add('wide'); }
 el('back').setAttribute('aria-label', 'Zurück zur Wahl des Modus'); el('next').setAttribute('aria-label', 'Weiter zur nächsten Welle');
 
 const renderMaps = () => {
@@ -624,6 +702,19 @@ const renderMaps = () => {
     label(el('map-' + id), [[MAPS[id].name], ['REKORD ' + (best || '-'), m.found.length + '/' + total, '#ffe38a']]);
     el('map-' + id).setAttribute('aria-label', `${MAPS[id].name}: ${MAPS[id].sub}. Rekord ${best || 'noch keiner'}. ${m.found.length} von ${total} Orten entdeckt`);
   }
+  const e = EVENTS[ui.event];
+  label(el('event'), [['ANLASS: ' + e.name]]);
+  el('event').setAttribute('aria-label', `Anlass wechseln. Jetzt: ${e.name}${e.sub ? ', ' + e.sub : ''}`);
+};
+const renderOver = () => { el('name').hidden = el('send').hidden = !BOARD.url || points(S) <= 0 || ui.sent; };
+const renderBoard = () => {
+  label(el('swap'), [[ui.board.endless ? 'EINE NACHT' : 'ENDLOS']]);
+  el('swap').setAttribute('aria-label', 'Bestenliste für ' + (ui.board.endless ? 'Eine Nacht' : 'Endlos') + ' zeigen');
+};
+const renderHelp = () => {
+  const first = ui.help !== true;
+  label(el('go'), [[first ? 'LOS GEHT ES' : 'ZURÜCK']]);
+  el('go').setAttribute('aria-label', (first ? 'Los geht es. ' : 'Zurück. ') + HELP().map(([, a, b]) => a + '. ' + b).join('. '));
 };
 const renderShop = () => {
   for (const item of SHOP) {
@@ -636,8 +727,9 @@ const renderShop = () => {
 const announce = s => { el('live').textContent = s; };
 if (COFFEE) { el('coffee').href = COFFEE; label(el('coffee'), [['KAFFEE SPENDIEREN']]); }
 
-const MENUS = ['menu', 'maps', 'shop', 'over', 'pausemenu'];
-const openMenu = () => paused ? 'pausemenu' : S.mode === 'title' ? (ui.mode === null ? 'menu' : 'maps') : S.mode === 'play' || S.wait ? null : S.mode === 'shop' ? 'shop' : 'over';
+const MENUS = ['menu', 'maps', 'shop', 'over', 'pausemenu', 'helpmenu', 'boardmenu'];
+const openMenu = () => paused ? 'pausemenu' : S.mode === 'title' ? (ui.help ? 'helpmenu' : ui.board ? 'boardmenu' : ui.mode === null ? 'menu' : 'maps')
+  : S.mode === 'play' || S.wait ? null : S.mode === 'shop' ? 'shop' : 'over';
 let shown = '';
 const showMenus = () => {
   const open = openMenu(), playing = S.mode === 'play' && !paused;
@@ -648,18 +740,60 @@ const showMenus = () => {
   el('coffee').hidden = !COFFEE || open !== 'menu';
   if (open === 'maps') renderMaps();
   if (open === 'shop') { ui.note = ''; renderShop(); }
+  if (open === 'over') { ui.note = ''; renderOver(); }
+  if (open === 'helpmenu') renderHelp();
+  if (open === 'boardmenu') renderBoard();
   for (const id of MENUS) el(id).hidden = id !== open;
   const affordable = SHOP.find(item => level(S, item) < item.max && S.coins >= price(S, item));
-  const first = { menu: ui.last ? 'endless' : 'night', maps: 'map-' + ui.map, shop: affordable ? 'buy-' + affordable.id : 'next', over: 'again', pausemenu: 'resume' }[open];
+  const first = { menu: ui.last ? 'endless' : 'night', maps: 'map-' + ui.map, shop: affordable ? 'buy-' + affordable.id : 'next', over: 'again', pausemenu: 'resume', helpmenu: 'go', boardmenu: 'close' }[open];
   if (first) el(first).focus({ preventScroll: true });
 };
 const release = () => { for (const k in keys) keys[k] = false; calling = false; letGo(); setLamp(false); last = 0; };
 const enter = () => { paused = false; release(); showMenus(); canvas.focus({ preventScroll: true }); };
-const play = (id, endless) => { sound.unlock(); useMap(id); ui.map = save.last = id; ui.last = endless; persist(); S = newGame('play', Date.now() >>> 0, endless); enter(); };
-const preview = id => { if (S.mode !== 'title' || M.id === id) return; useMap(id); ui.map = id; S = newGame('title'); }; // Karte hinter dem Menü zeigen
+const play = (id, endless) => {
+  if (!save.seen) { ui.help = { id, endless }; showMenus(); return; } // vor der allerersten Runde kommt die Einführung
+  sound.unlock(); useMap(id); ui.map = save.last = id; ui.last = endless; ui.sent = false; persist();
+  S = newGame('play', Date.now() >>> 0, endless, ui.event); enter();
+};
+const preview = id => { if (S.mode !== 'title' || M.id === id) return; useMap(id); ui.map = id; S = newGame('title', 7, false, ui.event); }; // Karte hinter dem Menü zeigen
+const closeHelp = () => {
+  const next = ui.help; ui.help = null;
+  if (!save.seen) { save.seen = 1; persist(); }
+  if (next && next.id) play(next.id, next.endless); else showMenus();
+};
+const nextEvent = () => {
+  ui.event = save.event = EVENT_IDS[(EVENT_IDS.indexOf(ui.event) + 1) % EVENT_IDS.length]; persist(); renderMaps();
+  S = newGame('title', 7, false, ui.event); announce(EVENTS[ui.event].name + (EVENTS[ui.event].sub ? '. ' + EVENTS[ui.event].sub : ''));
+};
+
+// Bestenliste: zwei Aufrufe, beide dürfen scheitern, ohne dass das Spiel leidet
+const rpc = (fn, body) => fetch(`${BOARD.url}/rest/v1/rpc/${fn}`, {
+  method: 'POST', headers: { apikey: BOARD.key, Authorization: 'Bearer ' + BOARD.key, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(8000) : undefined,
+}).then(res => res.ok ? res.json() : Promise.reject(new Error('HTTP ' + res.status)));
+const loadBoard = endless => {
+  const b = ui.board = { endless, rows: null };
+  showMenus(); renderBoard();
+  rpc('top_scores', { p_mode: endless ? 'endless' : 'night', p_limit: 10 }).then(rows => { b.rows = Array.isArray(rows) ? rows : 'error'; }, () => { b.rows = 'error'; }).then(() => {
+    if (ui.board !== b) return;
+    announce(b.rows === 'error' ? 'Bestenliste gerade nicht erreichbar' : b.rows.length ? b.rows.slice(0, 10).map((row, i) => `Platz ${i + 1}: ${row.name}, ${row.points} Punkte`).join('. ') : 'Noch niemand eingetragen');
+  });
+};
+const cleanName = s => [...s.toUpperCase()].filter(ch => /[A-Z0-9ÄÖÜ .!?+-]/.test(ch)).join('').replace(/^[ .!?+-]+/, '').slice(0, 10);
+const sendScore = () => {
+  const run = S, name = cleanName(el('name').value).trim();
+  if (ui.sending || ui.sent || run.mode === 'play') return;
+  el('name').value = name;
+  if (name.length < 2) { ui.note = 'DEIN NAME: 2 BIS 10 ZEICHEN'; announce(ui.note); ui.asked = performance.now(); el('name').focus(); return; }
+  ui.sending = true; ui.note = 'WIRD EINGETRAGEN ...'; save.name = name; persist();
+  rpc('submit_score', { p_name: name, p_points: points(run), p_wave: run.wave, p_map: M.id, p_mode: run.endless ? 'endless' : 'night', p_event: run.event }).then(res => {
+    if (S !== run) return; // inzwischen läuft schon die nächste Runde
+    ui.sent = true; ui.note = `PLATZ ${res.rank} VON ${res.total} IN DER BESTENLISTE`; renderOver(); // kein Fokus auf NOCHMAL: Ein doppeltes Enter soll die Runde nicht neu starten
+  }, () => { if (S === run) ui.note = 'BESTENLISTE GERADE NICHT ERREICHBAR'; }).then(() => { ui.sending = false; if (S === run) announce(ui.note); });
+};
 const pause = () => { if (S.mode !== 'play' || paused) return; paused = true; release(); saveRecord(); showMenus(); };
 const resume = () => { if (!paused) return; sound.unlock(); enter(); };
-const quit = () => { saveRecord(); ui.mode = null; S = newGame('title'); paused = false; release(); showMenus(); };
+const quit = () => { saveRecord(); ui.mode = null; S = newGame('title', 7, false, ui.event); paused = false; release(); showMenus(); };
 const purchase = item => {
   const result = buy(S, item.id);
   ui.note = result === 'ok' ? item.name + ' GEKAUFT' : result === 'max' ? item.name + ': MEHR GEHT NICHT' : 'ZU TEUER: ES FEHLEN ' + (price(S, item) - S.coins) + ' TALER';
@@ -680,6 +814,13 @@ const onTap = (id, run) => {
 };
 onTap('night', () => { ui.mode = false; showMenus(); }); onTap('endless', () => { ui.mode = true; showMenus(); });
 onTap('back', () => { ui.last = ui.mode; ui.mode = null; showMenus(); });
+onTap('event', nextEvent);
+onTap('help', () => { ui.help = true; showMenus(); }); onTap('go', closeHelp);
+onTap('board', () => loadBoard(!!ui.last)); onTap('swap', () => loadBoard(!ui.board.endless)); onTap('close', () => { ui.board = null; showMenus(); });
+onTap('send', sendScore);
+el('name').value = cleanName(save.name || '');
+el('send').addEventListener('focus', () => { if (performance.now() - ui.asked < 700) el('name').focus(); }); // ein Tipp auf EINTRAGEN ohne Namen: Der Fokus gehört dem Feld, nicht dem Knopf
+el('name').addEventListener('input', () => { const v = cleanName(el('name').value); if (v !== el('name').value) el('name').value = v; });
 for (const id of MAP_IDS) {
   onTap('map-' + id, () => play(id, ui.mode));
   el('map-' + id).addEventListener('focus', () => preview(id));
@@ -693,9 +834,17 @@ onTap('resume', resume); onTap('quit', quit); onTap('pause', pause);
 const KEYMAP = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', Space: 'light', Enter: 'light', KeyE: 'call', KeyQ: 'call' };
 addEventListener('keydown', e => {
   const k = KEYMAP[e.code];
+  if (e.target.tagName === 'INPUT') { // Namensfeld der Bestenliste: Die Tasten gehören dem Feld
+    if (e.code === 'Enter') { e.preventDefault(); sendScore(); }
+    if (e.code === 'ArrowUp' || e.code === 'Escape') el('again').focus();
+    return;
+  }
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.code === 'KeyM' && !e.repeat) toggleSound();
   if ((e.code === 'Escape' || e.code === 'KeyP') && !e.repeat) { if (paused) resume(); else pause(); }
+  if (e.code === 'Escape' && S.mode === 'title' && !e.repeat) { // Escape geht im Menü einen Schritt zurück
+    if (ui.help) closeHelp(); else if (ui.board) { ui.board = null; showMenus(); } else if (ui.mode !== null) { ui.last = ui.mode; ui.mode = null; showMenus(); }
+  }
   if (!k) return;
   setTouch(false);
   if (k === 'light' && e.target.tagName === 'BUTTON') { if (e.repeat) e.preventDefault(); return; } // eine gehaltene Lampe kauft nichts und startet nichts
@@ -703,7 +852,7 @@ addEventListener('keydown', e => {
   const menu = openMenu();
   if (menu) { // Pfeile wandern durch die Knöpfe, gehaltene Tasten aus dem Spiel zählen nicht
     if (e.repeat || k === 'call') return;
-    const buttons = [...el(menu).querySelectorAll('button')], cols = Number(el(menu).dataset.cols) || buttons.length, i = buttons.indexOf(document.activeElement);
+    const buttons = [...el(menu).querySelectorAll('button:not([hidden]),input:not([hidden])')], cols = Number(el(menu).dataset.cols) || buttons.length, i = buttons.indexOf(document.activeElement);
     const to = i < 0 || k === 'light' ? Math.max(0, i) : i + { left: -1, right: 1, up: -cols, down: cols }[k];
     buttons[Math.max(0, Math.min(buttons.length - 1, to))].focus();
     return;
@@ -780,6 +929,18 @@ addEventListener('resize', () => { letGo(); setLamp(false); resize(); }); // nac
 if (window.ResizeObserver) new ResizeObserver(resize).observe(el('stage')); // iOS meldet die endgültige Größe oft erst nach dem resize-Ereignis
 setTouch(matchMedia('(pointer:coarse)').matches || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1));
 
+// Tipps für Neue: jeder genau einmal je Gerät, und nur wenn gerade keine andere Meldung steht
+const TIPS = [
+  ['start', S => S.time > 150 && S.time < 900 && !S.chased, ['LEUCHTE EINE GANG AN, BIS SIE ABHAUT', 'DER GELBE PFEIL ZEIGT DEN WEG']],
+  ['tag', S => S.litter.some(l => l.kind === 'tag'), ['GRAFFITI AN EINER HAUSWAND!', 'BLEIB KURZ DAVOR STEHEN']],
+  ['empty', S => S.p.empty, ['AKKU LEER', 'LAMPE AUS, DANN LÄDT ER NACH']],
+  ['full', S => S.litter.length > LIMIT * 0.6, ['DER MÜLLBALKEN WIRD VOLL!', 'SAMMLE EIN ODER RUF DIE POLIZEI']],
+];
+function tips() {
+  if (S.mode !== 'play' || paused || S.toastT > 0) return;
+  for (const [id, when, lines] of TIPS) if (!save.tips[id] && when(S)) { save.tips[id] = 1; persist(); say(S, lines, 280); return; }
+}
+
 const fx = (name, arg) => {
   sound.fx(name);
   if (name === 'win' || name === 'lose') saveRecord();
@@ -801,6 +962,7 @@ function frame(now) {
   last = now;
   if (paused) rest = 0;
   while (rest >= 1000 / 60) { step(S, input(), fx); rest -= 1000 / 60; }
+  tips();
   showMenus();
   if (S.calls !== calls) { calls = S.calls; el('calls').textContent = calls; el('call').classList.toggle('none', !calls); el('call').setAttribute('aria-label', `Polizei rufen, noch ${calls} Anrufe`); }
   const line = S.mode === 'play' && S.toastT > 0 ? S.toast.join('. ') : '';
@@ -809,3 +971,5 @@ function frame(now) {
   draw();
 }
 requestAnimationFrame(frame);
+// Offline spielbar und als App installierbar: sw.js legt alle Dateien auf dem Gerät ab
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

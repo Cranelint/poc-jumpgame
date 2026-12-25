@@ -308,8 +308,23 @@ const milanPole = surface(11, 36, px => { px(5, 12, 2, 24, '#8d8797'); px(2, 11,
 const signPost = surface(22, 26, px => { px(10, 6, 2, 20, '#8d8797'); px(0, 0, 22, 8, '#27408b'); px(1, 1, 20, 6, '#f8f4e6'); px(3, 3, 16, 2, '#27408b'); });
 const radio = sprite(['....k', '....k', '.kkkk', 'kqqqk', 'klllk', 'kqqqk', 'kqkqk', '.kkk.']);
 const switchBox = sprite(['.qqqqq.', 'qqqgqqq', 'qqggqqq', 'qqqggqq', 'qqqgqqq', '.qqqqq.', '...k...', '...k...']);
+const coin = sprite(['.kkkk.', 'kggggk', 'kgkkgk', 'kgkkgk', 'kggggk', '.kkkk.']);
 const scooterFront = sprite(['.kkk.', '..q..', '..q..', '.lll.', '.lll.', '.kkk.']);
 
+
+// Drewitz und Waldstadt
+const regio = surface(124, 24, px => { // roter Regionalzug
+  px(2, 1, 120, 19, '#c8323a'); px(0, 6, 2, 14, '#c8323a'); px(122, 6, 2, 14, '#c8323a'); px(2, 0, 120, 1, '#8d8797'); px(2, 12, 120, 2, '#f8f4e6');
+  for (let x = 6; x < 116; x += 12) px(x, 4, 8, 6, (x / 6) % 3 ? '#ffe9a8' : GLASS);
+  for (const x of [34, 88]) { px(x - 4, 3, 8, 16, '#8e2a32'); px(x, 3, 1, 16, INK); }
+  for (let x = 8; x < 118; x += 22) px(x, 20, 10, 4, INK);
+});
+const rehbruecke = surface(84, 40, (px, g) => { // Bahnhof Potsdam-Rehbrücke
+  px(0, 12, 84, 28, '#c9a58a'); px(0, 10, 84, 3, '#8d8797'); px(72, 12, 12, 28, '#b08f76');
+  px(14, 0, 56, 11, '#2a2547'); text(g, 'REHBRÜCKE', 42, 4, '#ffffff', 1, 0.5);
+  px(8, 20, 14, 12, GLOW); px(62, 20, 14, 12, GLOW); px(34, 18, 16, 22, INK); px(36, 20, 5, 20, '#ffe9a8'); px(43, 20, 5, 20, '#ffe9a8');
+});
+const gipfel = surface(16, 28, px => { px(7, 2, 2, 22, '#a9752f'); px(2, 7, 12, 2, '#a9752f'); px(8, 2, 1, 22, '#8a5a3a'); px(1, 22, 14, 6, '#8d8797'); px(3, 20, 6, 3, '#a9a3b3'); px(9, 23, 5, 2, '#a9a3b3'); });
 // Polizei: weiße Mütze, dunkelblaue Uniform, gelber Reflexstreifen
 const COP_LEGS = [['..nnnnnn..', '..nn..nn..', '..kk..kk..'], ['..nnnnnn..', '..nn..nn..', '..kk......'], ['..nnnnnn..', '..nn..nn..', '......kk..']];
 const cop = {
