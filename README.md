@@ -137,7 +137,7 @@ Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.
 Beide Tests brauchen Node und Playwright mit Chromium.
 
 - `node tests/bot.js` lässt Testspieler mit fünf Kaufstilen 90 Nächte auf allen sechs Karten spielen, dazu Endlosrunden. Geprüft wird unter anderem: Derselbe Startwert ergibt denselben Nachtplan, „Eine Nacht“ dauert 375 Sekunden, wer nichts tut, verliert, und sowohl reine Soforthilfe als auch reines Vorbeugen gewinnen „Eine Nacht“. Mit `--table` kommt die Tabelle je Karte dazu.
-- `node tests/smoke.js` klickt auf iPad hoch und quer, iPhone und am Rechner durch Menüs, Einführung, Spiel, Faktenkarte, Heft, Shop, Pause, Endbild, „Dieselbe Nacht“, Quellen- und Projektseite und prüft, dass die Konsole leer bleibt. Mit `SHOTS=<Ordner>` legt er Bildschirmfotos ab.
+- `node tests/smoke.js` klickt auf iPad hoch und quer, iPhone und am Rechner durch Menüs, Einführung, Spiel, Faktenkarte, Heft, Shop, Pause, Endbild, „Dieselbe Nacht“, Quellen- und Projektseite und prüft, dass die Konsole leer bleibt. Mit `SHOTS=<Ordner>` legt er Bildschirmfotos ab. Mit `BASE=<Adresse>` prüft er eine veröffentlichte Fassung statt der lokalen Dateien.
 
 Stand der Abstimmung im Endlosmodus, im Schnitt über sechs Karten: Nur Soforthilfe hält bis Welle 13, nur Vorbeugen bis Welle 10, beides gemischt bis Welle 22, ohne Käufe bis Welle 7.
 

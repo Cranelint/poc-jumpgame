@@ -1,6 +1,7 @@
 // Rauchtest im Browser: klickt einmal durch alle Menüs, auf iPad, iPhone und mit Tastatur.
 //   node tests/smoke.js            prüft nur
 //   SHOTS=/tmp/bilder node tests/smoke.js   legt zusätzlich Bildschirmfotos ab
+//   BASE=https://beispiel.de/spiel/ node tests/smoke.js   prüft eine veröffentlichte Fassung statt der lokalen Dateien
 // Braucht Playwright (npm i -D playwright).
 const { chromium, devices } = require('playwright'), serve = require('./server'), fs = require('fs');
 const shots = process.env.SHOTS; if (shots) fs.mkdirSync(shots, { recursive: true });
@@ -62,7 +63,9 @@ async function tour(browser, url, name, options) {
 }
 
 (async () => {
-  const site = await serve(), browser = await chromium.launch();
+  const base = process.env.BASE, proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
+  const site = base ? { url: base.replace(/\/?$/, '/'), close() {} } : await serve();
+  const browser = await chromium.launch(base && proxy ? { proxy: { server: proxy } } : {});
   await tour(browser, site.url, 'ipad', devices['iPad (gen 7)']);
   await tour(browser, site.url, 'ipad-quer', devices['iPad (gen 7) landscape']);
   await tour(browser, site.url, 'iphone', devices['iPhone 13']);
