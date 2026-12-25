@@ -11,10 +11,12 @@ canvas{display:block;image-rendering:pixelated;outline:none}
 #maps{top:calc(50% - var(--k) * 62px)}
 #helpmenu{top:calc(50% + var(--k) * 50px)}
 #boardmenu{top:calc(50% + var(--k) * 44px)}
-#shop{top:calc(50% - var(--k) * 46px)}
-#menu{grid-template-columns:repeat(6,calc(var(--k) * 28.67px))}
+#shop{top:calc(var(--k) * var(--top,50) * 1px);grid-template-columns:repeat(var(--cols,2),max-content);gap:calc(var(--k) * var(--gap,4) * 1px)}
+#shop button{height:calc(var(--k) * var(--bh,24) * 1px)}
+#menu{top:calc(50% + var(--k) * 6px);grid-template-columns:repeat(6,calc(var(--k) * 28.67px))}
 #menu button{width:auto;grid-column:span 3}
 #menu button.small{grid-column:span 2}
+#menu button.hero{grid-column:1/-1;background:#38346b}
 /* Heft: echter Text zum Lesen, Scrollen und Antippen der Quellen */
 #heft{position:fixed;inset:0;z-index:5;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:#12102a;color:#e9e6f7;
   padding:calc(env(safe-area-inset-top) + 16px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 40px) calc(env(safe-area-inset-left) + 16px);
@@ -45,7 +47,7 @@ canvas{display:block;image-rendering:pixelated;outline:none}
 #name::placeholder{color:#8d86b8;opacity:1}
 #name:focus{outline:calc(var(--k) * 1px) solid #ffd257;outline-offset:calc(var(--k) * 1px)}
 #shop button.care{background:#2f7d5c;box-shadow:inset 0 calc(var(--k) * -3px) #1f5a41,0 0 0 calc(var(--k) * 1px) #0b0a1c}
-#coffee{position:absolute;left:0;right:0;bottom:calc(var(--k) * 5px);width:max-content;margin:0 auto;padding:calc(var(--k) * 2px) calc(var(--k) * 4px);background:#38346b;box-shadow:0 0 0 calc(var(--k) * 1px) #0b0a1c}
+#coffee{position:absolute;left:0;right:0;bottom:calc(var(--k) * 2px);width:max-content;margin:0 auto;padding:calc(var(--k) * 2px) calc(var(--k) * 4px);background:#38346b;box-shadow:0 0 0 calc(var(--k) * 1px) #0b0a1c}
 #coffee[hidden]{display:none}
 #coffee canvas{display:block}
 .menu button.dim,#shop button.dim{background:#34315a;box-shadow:inset 0 calc(var(--k) * -3px) #232042,0 0 0 calc(var(--k) * 1px) #0b0a1c}

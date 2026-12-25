@@ -9,7 +9,7 @@ const FACTS = {
     f: 'F-002', a: 'POTSDAM 2024: 225,8 TONNEN', b: 'HERRENLOSER SPERRMÜLL', title: 'Herrenloser Sperrmüll', how: 'Sperrmüll am Wegrand melden.',
     fact: '2024 wurden in Potsdam 225,8 Tonnen herrenloser Sperrmüll erfasst. 2023 waren es 173,6 Tonnen, 2020 noch 386,0 Tonnen.',
     limit: 'Die Statistik nennt weder Verursacher noch Tageszeit.',
-    model: 'Sperrmüll taucht im Spiel ohne Verursacher auf. Fritz trägt ihn nicht weg, er meldet ihn. Wann und wo er liegt, ist erfunden.',
+    model: 'Sperrmüll taucht im Spiel ohne Verursacher auf. Die Spielfigur trägt ihn nicht weg, sie meldet ihn. Wann und wo er liegt, ist erfunden.',
     source: 'Landeshauptstadt Potsdam, Statistischer Jahresbericht 2024, Seite 250, Tabelle 12.10', url: JAHRESBERICHT, kind: 'PDF',
   },
   korb: {
@@ -59,12 +59,12 @@ const FACTS = {
     f: 'F-068', a: 'POTSDAM 2025: 906 GRAFFITI-FÄLLE', b: '151 DAVON AUFGEKLÄRT', title: 'Graffiti in der Kriminalstatistik', how: 'Ein Tag von einer Hauswand schrubben.',
     fact: 'Die Polizeiliche Kriminalstatistik weist für Potsdam im Jahr 2025 906 erfasste Fälle von Sachbeschädigung durch Graffiti aus. 151 Fälle wurden aufgeklärt, dazu gab es 95 Tatverdächtige. 2023 waren es 547 Fälle, 2024 waren es 741.',
     limit: 'Gezählt werden polizeilich erfasste Fälle. Tatverdächtige sind keine Verurteilten.',
-    model: 'Im Spiel schrubbt Fritz ein Tag weg, indem er kurz davor stehen bleibt. In der Nähe einer Streife wird nicht gesprüht. Das ist erfunden.',
+    model: 'Im Spiel schrubbt die Spielfigur ein Tag weg, indem sie kurz davor stehen bleibt. In der Nähe einer Streife wird nicht gesprüht. Das ist erfunden.',
     source: 'Bundeskriminalamt, Polizeiliche Kriminalstatistik 2025, Städtetabelle T01, Schlüssel 899500, Zeile Potsdam',
     url: 'https://www.bka.de/SharedDocs/Downloads/DE/Publikationen/PolizeilicheKriminalstatistik/2025/Stadt/Faelle/ST-F-01-T01-Staedte-Faelle-HZ_xls.xlsx?__blob=publicationFile&v=4', kind: 'Excel-Datei',
   },
   streife: {
-    f: 'F-043', a: 'POTSDAM 2026: STREIFEN ABGESTIMMT', b: 'POLIZEI UND ORDNUNGSAMT', title: 'Streifen von Polizei und Ordnungsamt', how: 'Eine Streife für zwei Wellen buchen.',
+    f: 'F-043', a: 'POTSDAM 2026: STREIFEN ABGESTIMMT', b: 'POLIZEI UND ORDNUNGSAMT', title: 'Streifen von Polizei und Ordnungsamt', how: 'Eine Streife für die nächste Welle buchen.',
     fact: 'Nach Angaben der Stadt vom November 2026 stimmen Polizei und Ordnungsamt ihre Streifen aufeinander ab und sprechen Jugendliche gezielt an.',
     limit: 'Die Mitteilung belegt die Maßnahme und nicht ihre Wirkung auf die Fallzahlen. Eine Meta-Analyse aus der Forschung spricht dafür, dass örtlich konzentrierte Polizeiarbeit Kriminalität senken kann. Sie stammt nicht aus Potsdam.',
     model: 'Im Spiel spricht die Streife Gruppen in ihrer Nähe an. Die Werte sind erfunden.',

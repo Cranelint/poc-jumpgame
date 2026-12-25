@@ -60,6 +60,39 @@ const fritz = {
   right: poses(['....kkkkk...', '.kkkkkkkkkk.', '.gkkkkkkkkkg', '...gggggggg.', '..wwssssss..', '.wwwssskss..', '.wwwsssssss.', '.kw.ssssss..', '..bbrrwwr...', '.bbbbrrwb...', '.bdbbbrrbss.', '..bbbbbgb...'],
     [['..bbccccb...', '...ccccc....', '...kkkkkk...'], ['..bbccccb...', '..ccc.ccc...', '.kkk...kkk..'], ['..bbccccb...', '....ccc.....', '....kkkk....']]),
 };
+// Drei weitere Figuren zur Wahl. Gleiche Größe und gleiche Posen wie Fritz: von vorn, von hinten, von der Seite.
+const legs3 = (hem, leg, shoe, wide) => wide
+  ? [[hem, leg, shoe], [hem, leg, shoe.slice(0, 6) + '......'], [hem, leg, '......' + shoe.slice(6)]]
+  : [[hem, leg, shoe], [hem, '..' + leg.slice(3, 6) + '.' + leg.slice(3, 6) + '...', '.' + shoe.slice(3, 6) + '...' + shoe.slice(3, 6) + '..'], [hem, '....' + leg.slice(3, 6) + '.....', '....' + shoe.slice(3, 7) + '....']];
+const atze = (() => {
+  const front = legs3('..qjjjjjjjq.', '...jjj.jjj..', '...www.www..', true), side = legs3('..qjjjjjq...', '...jjjjj....', '...wwwwww...');
+  return {
+    down: poses(['...rrrrrr...', '..rrrrrrrr..', '..rrrrrrrr..', '..kkkkkkkk..', '..kssssssk..', '..kskssksk..', '...ssssss...', '..l.ssss.l..', '.qqllqqllqq.', '.qqqqqqqqqq.', '.qmqqmmqqmq.', '.sqqqqqqqqs.'], front),
+    up: poses(['...rrrrrr...', '..rrrrrrrr..', '..rrrrrrrr..', '..rrrrrrrr..', '..kkrrrrkk..', '..kkkrrkkk..', '...kkkkkk...', '..l.ssss.l..', '.qqllllllqq.', '.qqqqqqqqqq.', '.qmqqqqqqmq.', '.sqqqqqqqqs.'], front),
+    right: poses(['....rrrrr...', '...rrrrrrr..', '.rrrrrrrrr..', '...kkkkkrr..', '...kkssssss.', '...kksssks..', '...ksssssss.', '...lssssss..', '..qqllqqq...', '.qqqqqqqq...', '.qmqqqqqqss.', '..qqqqqqq...'], side),
+  };
+})();
+const lotte = (() => {
+  const pal = { Y: '#ffd23f', O: '#8a4b2a' };
+  const front = legs3('..YnnnnnnnY.', '...nnn.nnn..', '...rrr.rrr..', true), side = legs3('..YnnnnnY...', '...nnnnn....', '...rrrrrr...');
+  return {
+    down: poses(['.....OO.....', '...OOOOOO...', '..OOOOOOOO..', '..OOssssOO..', '..OsksskOO..', '..OssssssOO.', '..O.ssss.OO.', '....ssss..O.', '.YYYvvvvYYY.', '.YYYYvvYYYY.', '.YqYYYYYYqY.', '.sYYYYYYYYs.'], front, pal),
+    up: poses(['.....OO.....', '...OOOOOO...', '..OOOOOOOO..', '..OOOOOOOO..', '..OOOOOOOO..', '...OOOOOO...', '....OOOO....', '....sOOs....', '.YYYYOOYYYY.', '.YYYYOOYYYY.', '.YqYYYYYYqY.', '.sYYYYYYYYs.'], front, pal),
+    right: poses(['....OOOOO...', '...OOOOOOO..', '.OOOOOOOOOO.', 'OO.OOOsssss.', 'OO.OOsskss..', '.O..Ossssss.', '....Osssss..', '.....ssss...', '..YYYvvvY...', '.YYYYYvvY...', '.YqYYYYYYss.', '..YYYYYYY...'], side, pal),
+  };
+})();
+const dino = (() => { // jemand im Dino-Kostüm: Das Gesicht schaut aus dem Maul, auf dem Rücken sitzen Zacken
+  const pal = { G: '#5cc26a', H: '#3c9453', Z: '#ff9d4d' };
+  const front = legs3('..HGGGGGGGH.', '...GGG.GGG..', '..GGGG.GGGG.', true), back = legs3('..HGGGGGGGH.', '...GGGHGGG..', '..GGGG.GGGG.', true), side = legs3('.G.GGGGGG...', '...GGGGG....', '...GGGGGG...');
+  return {
+    down: poses(['...GGGGGG...', '..GkGGGGkG..', '..GGGGGGGG..', '..wGwGGwGw..', '..GssssssG..', '..GskssksG..', '..GssssssG..', '...GssssG...', '.GGGccccGGG.', '.GGccccccGG.', '.GHccccccHG.', '.GGGccccGGG.'], front, pal),
+    up: poses(['...GGGGGG...', '..GGGZZGGG..', '..GGGGGGGG..', '..GGGZZGGG..', '..GGGGGGGG..', '..GGGZZGGG..', '..GGGGGGGG..', '...GGZZGG...', '.GGGGGGGGGG.', '.GGGGZZGGGG.', '.GHGGGGGGHG.', '.GGGGZZGGGG.'], back, pal),
+    right: poses(['....GGGGGG..', '.Z.GGGGGkGG.', '.ZGGGGGGGGGG', '..GGGGwGwGw.', '.ZGGGsssss..', '..GGGsskss..', '.ZGGGsssss..', '..GGGGsss...', '.ZGGGGccc...', '..GGGGGccss.', 'GGGHGGGccc..', '.GGGGGGGG...'], side, pal),
+  };
+})();
+const heroes = { fritz, atze, lotte, dino };
+// Kehrmaschine der Stadtreinigung, von der Seite
+const sweeper = (() => { const pal = { O: '#ff9d4d', P: '#d9742c' }; return [0, 1].map(i => sprite(['......gg......', '..OOOOOOOO....', '..OOOOOOllO...', '..OOOOOOllOO..', '..OPPPPPPOOOO.', '..OOOOOOOOOOO.', '.qkkOOOOOOkkq.', i ? 'q.kk.qqqq.kk.q' : '.qkkqq..qqkkq.'], pal)); })();
 const KID_LEGS = [['..jjjjjj..', '..jj..jj..', '..ww..ww..'], ['..jjjjjj..', '..jj..jj..', '..ww......'], ['..jjjjjj..', '..jj..jj..', '......ww..']];
 const shade = (hex, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(hex.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 const kidSprites = TYPES.map(([, , col]) => {

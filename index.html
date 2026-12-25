@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Potsdam bei Nacht</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="description" content="Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz macht Nachtschicht in Potsdam. Er spricht Gruppen mit der Taschenlampe an, räumt auf, leert Papierkörbe und entscheidet, ob die Taler in Ausrüstung oder in Streetwork, Jugendclub und eine freie Graffitiwand gehen. Sechs Karten, Faktenkarten mit Quellen aus Potsdam, Bestenliste. Läuft auch offline als App.">
+<meta name="description" content="Retro-Pixel-Spiel in Draufsicht: Nachtschicht in Potsdam mit dem Alten Fritz oder drei anderen Figuren. Gruppen mit der Taschenlampe ansprechen, aufräumen, Papierkörbe leeren und entscheiden, ob die Taler in Ausrüstung oder in Streetwork, Jugendclub und eine freie Graffitiwand gehen. Sechs Karten, Faktenkarten mit Quellen aus Potsdam, Bestenliste. Läuft auch offline als App.">
 <meta name="theme-color" content="#12102a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Potsdam bei Nacht">
@@ -12,14 +12,15 @@
 <link rel="apple-touch-icon" href="icon.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="spiel.css?v=9">
+<link rel="stylesheet" href="spiel.css?v=10">
 </head>
 <body>
 <div id="stage">
 <canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, Streife rufen mit E, Pause mit Escape, oder mit Stick und Tasten auf dem Bildschirm."></canvas>
 <div id="menu" class="menu grid" data-cols="2" hidden>
-  <button type="button" id="night" class="go" aria-label="Eine Nacht: fünf Wellen bis zum Morgen"><canvas></canvas></button>
+  <button type="button" id="night" class="go" aria-label="Eine Nacht: sieben kurze Wellen bis zum Morgen"><canvas></canvas></button>
   <button type="button" id="endless" aria-label="Endlos: Welle um Welle, bis zu viel offen bleibt"><canvas></canvas></button>
+  <button type="button" id="hero" class="hero"><canvas></canvas></button>
   <button type="button" id="help" class="small" aria-label="So geht es: kurze Einführung"><canvas></canvas></button>
   <button type="button" id="heft-menu" class="small"><canvas></canvas></button>
   <button type="button" id="board" class="small" aria-label="Bestenliste zeigen"><canvas></canvas></button>
@@ -53,14 +54,14 @@
 <div id="heft" role="dialog" aria-modal="true" aria-labelledby="hefttitle" hidden>
   <div id="heftpage">
     <button type="button" id="heftclose">Zurück zum Spiel</button>
-    <h2 id="hefttitle">Fritz’ Heft</h2>
+    <h2 id="hefttitle">Das Heft</h2>
     <p id="heftcount"></p>
     <p id="heftintro"></p>
     <div id="heftlist"></div>
-    <p class="foot"><a href="quellen.html">Alle Quellen</a> · <a href="ueber.html">Über das Projekt</a></p>
+    <p class="foot"><a href="quellen.html">Alle Quellen</a> · <a href="ueber.html">Über das Projekt</a> · <a href="https://buymeacoffee.com/birkenbyte" target="_blank" rel="noopener noreferrer">Kaffee spendieren</a></p>
   </div>
 </div>
-<a id="coffee" target="_blank" rel="noopener" aria-label="Kaffee spendieren, öffnet eine neue Seite" hidden><canvas></canvas></a>
+<a id="coffee" target="_blank" rel="noopener noreferrer" aria-label="Kaffee spendieren, öffnet eine neue Seite" hidden><canvas></canvas></a>
 <div id="live" aria-live="polite"></div>
 </div>
 <div id="pad">
@@ -72,9 +73,9 @@
 </div>
 <button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M2 1h3v9H2zM6 1h3v9H6z"/></svg></button>
 <button id="sound" type="button" aria-pressed="false" aria-label="Ton aus"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4z"/><path class="on" d="M6 4h1v3H6zM8 2h1v7H8z"/><path class="off" d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM9 4h1v1H9zM10 3h1v1h-1zM9 6h1v1H9zM10 7h1v1h-1z"/></svg></button>
-<script src="art.js?v=9"></script>
-<script src="maps.js?v=9"></script>
-<script src="facts.js?v=9"></script>
-<script src="game.js?v=9"></script>
+<script src="art.js?v=10"></script>
+<script src="maps.js?v=10"></script>
+<script src="facts.js?v=10"></script>
+<script src="game.js?v=10"></script>
 </body>
 </html>

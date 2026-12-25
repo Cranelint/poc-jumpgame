@@ -5,15 +5,16 @@
 // ---------- 1 Regeln ----------
 // Alle Zeiten, Schwellen, Preise und Wirkungen hier sind SPIELMODELL: erfunden für Spaß und Balance, keine Statistik.
 const SPEED = 1.3, BEAM = 92, HALF = 0.42, BATTERY = 500, LIMIT = 70, TALK_TIME = 55, START_LITTER = 2, TIDY = 15;
-const NIGHT_WAVES = 5, NIGHT_LENGTHS = [75, 60, 90, 60, 90], WAVE_LENGTHS = [60, 75, 90]; // Sekunden. „Eine Nacht“ dauert immer 375 Sekunden.
+const NIGHT_WAVES = 7, NIGHT_LENGTHS = [40, 45, 40, 50, 40, 45, 55], WAVE_LENGTHS = [35, 45, 55]; // Sekunden. „Eine Nacht“ dauert immer 315 Sekunden.
 const FLOOD_ON = 15 * 60, FLOOD_REST = 30 * 60;  // Flutlicht: Leuchtdauer und Pause danach
-const COP_TIME = 11 * 60, COP_SPEED = 1.7, COP_RANGE = 46, MAX_CALLS = 3, PATROL_WAVES = 2;
+const COP_TIME = 11 * 60, COP_SPEED = 1.7, COP_RANGE = 46, MAX_CALLS = 3;
 const SCRUB = 40, REPORT = 70, EMPTY = 26;        // so lange steht man vor einem Tag, vor Sperrmüll, an einem Papierkorb
 const BIN_CAP = 5, BIN_NEAR = 84, BIN_USE = 0.6; // Papierkorb: Fassungsvermögen, Einzugsbereich, Anteil, der im Korb landet
 const GUST_WARN = 240, GUST_TIME = 150, GUST_SPEED = 0.8;
 const HELP_TIME = 20 * 60, STREAK = 6, STREAK_GAP = 240; // Nachbarn machen mit, wenn man sechs Teile in Folge aufhebt
-const CLUB_SHARE = [0, 0.3, 0.5], WALL_SHARE = [0, 0.4, 0.7], WORK_RANGE = 64;
-const COFFEE = '';                                // Unterstützerlink, zum Beispiel von Buy Me a Coffee. Leer heißt: kein Link im Menü
+const CLUB_SHARE = [0, 0.3, 0.45, 0.6], WALL_SHARE = [0, 0.4, 0.65, 0.85], WORK_RANGE = 64;
+const SWEEP_SPEED = 0.7, SWEEP_REST = 50, RAVE_COINS = 6; // Kehrmaschine: Tempo und Pause nach jedem Teil. Rave: Taler, wenn alle zuhören
+const COFFEE = 'https://buymeacoffee.com/birkenbyte'; // Unterstützerlink im Hauptmenü. Leer heißt: kein Link. Derselbe Link steht im Heft (index.html) und in ueber.html
 // Online-Bestenliste (Supabase, siehe backend/bestenliste.sql). Der Schlüssel ist öffentlich und darf nur
 // zwei Funktionen aufrufen: eintragen und die besten Einträge lesen. Ohne url gibt es keine Bestenliste.
 const BOARD = { url: 'https://mvejhcifvgjhmucrknlo.supabase.co', key: 'sb_publishable_-qwni9nfdjwE-LIwKzRuyg_cAgfRyVv' };
@@ -32,16 +33,21 @@ const WINDS = [['WESTEN', 1, 0], ['OSTEN', -1, 0], ['NORDEN', 0, 1], ['SÜDEN', 
 const HEAVY = ['scooter', 'cart', 'sofa', 'grill', 'tag']; // das trägt kein Wind davon
 
 // Jede Welle wird etwas schwerer
-const difficulty = n => ({
-  groups: Math.min(M.maxGangs, 2 + Math.floor(n / 2)),  // so viele Gruppen stehen gleichzeitig draußen: eine mehr bei Welle 2, 4, 6 ...
-  arrive: 3 + n,                                        // so viele Gruppen kommen in dieser Welle an
-  size: Math.min(5, 3 + Math.floor((n - 1) / 3)),       // Leute pro Gruppe: einer mehr bei Welle 4 und 7
-  litter: (n < 14 ? 1 - 0.06 * (n - 1) : 0.22 * 0.96 ** (n - 14)) * 0.6, // Pause zwischen zwei Teilen, schrumpft immer weiter
-  talk: Math.min(110, TALK_TIME + 6 * (n - 1)),         // nötige Leuchtdauer, bis jemand zuhört
-  speed: Math.min(1.7, 1 + 0.05 * (n - 1)),             // Tempo der Leute
-});
+// Die Wellen sind kurz, deshalb zählt für die Schwierigkeit die Stufe m: Sie wächst mit jeder Welle um 0,6.
+const difficulty = n => {
+  const m = 1 + (n - 1) * 0.6;
+  return {
+    groups: Math.min(M.maxGangs, 2 + Math.floor(m / 2)),  // so viele Gruppen stehen gleichzeitig draußen
+    arrive: Math.round(1.6 + 0.75 * m),                   // so viele Gruppen kommen in dieser Welle an: 2 in Welle 1, 4 in Welle 5, 6 in Welle 10
+    size: Math.min(5, 3 + Math.floor((m - 1) / 3)),       // Leute pro Gruppe: einer mehr ab Welle 6 und ab Welle 11
+    litter: (m < 14 ? 1 - 0.06 * (m - 1) : 0.22 * 0.93 ** (m - 14)) * 0.6, // Pause zwischen zwei Teilen, schrumpft immer weiter
+    talk: Math.min(95, TALK_TIME + 5 * (m - 1)),          // nötige Leuchtdauer, bis jemand zuhört
+    speed: Math.min(1.7, 1 + 0.05 * (m - 1)),             // Tempo der Leute
+  };
+};
 const rules = S => {
   const D = difficulty(S.wave);
+  D.talk *= 0.87 ** S.up.talk * (HEROES[S.hero].talk0 || 1); // gute Sprüche und wer ohnehin jeden kennt
   if (!S.endless) D.litter *= 1.35; // „Eine Nacht“ ist gemächlicher
   D.litter *= Math.max(1, M.cells.length / 6200) ** 0.75; // große Karte, lange Wege: Dafür fällt Müll langsamer an
   if (S.event === 'sommer') { D.groups = Math.min(M.maxGangs + 1, D.groups + 1); D.talk *= 0.85; } // laue Nacht: mehr Leute, im Hellen hören sie eher zu
@@ -53,38 +59,71 @@ const rules = S => {
 const mix = (a, b) => { let h = (a ^ Math.imul(b + 1, 0x9e3779b1)) >>> 0; h = Math.imul(h ^ (h >>> 15), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; };
 function planWave(S, n) {
   const R = { seed: mix(S.seed0, n) }, r = () => rnd(R), types = groupTypes(S), D = difficulty(n);
-  const len = (S.endless ? WAVE_LENGTHS[Math.floor(r() * 3)] : NIGHT_LENGTHS[(n - 1 + S.seed0) % 5]) * 60;
+  const len = (S.endless ? WAVE_LENGTHS[Math.floor(r() * 3)] : NIGHT_LENGTHS[(n - 1 + S.seed0) % NIGHT_WAVES]) * 60;
   const count = D.arrive + (S.event === 'sommer' ? 1 : 0), arrivals = [];
   for (let i = 0; i < count; i++) arrivals.push({
     t: n === 1 && i < 2 ? 0 : Math.round((i + r() * 0.8) / count * len * 0.65),
     g: n === 1 && i === 0 && S.event !== 'none' ? types[0] : types[Math.floor(r() * types.length)],
-    spot: Math.floor(r() * M.spots.length), u: r(), stay: Math.round((50 + r() * 40) * 60),
+    spot: Math.floor(r() * M.spots.length), u: r(), stay: Math.round((35 + r() * 30) * 60),
   });
-  const gusts = Math.min(len < 70 * 60 ? 2 : 3, 1 + (n > 1) + (n > 3)), wind = [];
+  const gusts = len < 50 * 60 || n < 3 ? 1 : 2, wind = [];
   for (let i = 0; i < gusts; i++) wind.push({ t: Math.round(15 * 60 + (i + r() * 0.7) / gusts * (len - 25 * 60)), dir: Math.floor(r() * WINDS.length), drift: Array.from({ length: 3 + Math.floor(n / 2) }, r) });
   const bulky = [];
-  if (n > 1) for (let i = 0; i < 1 + (n > 3) + (n > 7); i++) bulky.push({ t: Math.round((0.15 + r() * 0.4) * len), u: r() });
-  return { len, arrivals, wind, bulky };
+  if (n > 1) for (let i = 0; i < 1 + (n > 5) + (n > 11); i++) bulky.push({ t: Math.round((0.15 + r() * 0.4) * len), u: r() });
+  // Seltenes Ereignis: ab Welle 2 in jeder zweiten Welle, auf jeder Karte gleich wahrscheinlich
+  let special = null;
+  if (n > 1 && r() < 0.5) {
+    const u = r();
+    special = { kind: u < 0.45 ? 'rave' : u < 0.75 ? 'run' : 'sweep', t: Math.round((0.15 + r() * 0.25) * len), spot: Math.floor(r() * M.spots.length), g: types[Math.floor(r() * types.length)], size: Math.min(9, 6 + Math.floor(n / 4)) };
+  }
+  return { len, arrivals, wind, bulky, special };
 }
 
 // Shop nach jeder Welle: Kosten je Stufe in Talern. Links Ausrüstung, rechts Angebote der Stadt (care), in Leserichtung des Rasters
 const SHOP = [
-  { id: 'scooter', name: 'E-SCOOTER', short: 'SCHNELLER', max: 3, cost: [15, 30, 50] },
-  { id: 'street', name: 'STREETWORK', short: 'KONTAKT VOR ORT', max: 2, cost: [22, 40], care: true },
-  { id: 'lamp', name: 'GROSSE LAMPE', short: 'LICHT UND AKKU', max: 3, cost: [15, 30, 50] },
-  { id: 'club', name: 'JUGENDCLUB', short: 'ORT ZUM FEIERN', max: 2, cost: [22, 40], care: true },
-  { id: 'grab', name: 'MÜLLGREIFER', short: 'GREIFT WEIT', max: 3, cost: [10, 20, 35] },
-  { id: 'wall', name: 'FREIE WAND', short: 'BILDER STATT TAGS', max: 2, cost: [14, 28], care: true },
-  { id: 'patrol', name: 'STREIFE', short: '2 WELLEN RUHE', max: 1, cost: [26] }, // wird mit jeder Buchung teurer
+  { id: 'scooter', name: 'E-SCOOTER', short: 'SCHNELLER', cost: [12, 22, 36, 55] },
+  { id: 'lamp', name: 'GROSSE LAMPE', short: 'LEUCHTET WEITER', cost: [12, 22, 36, 55] },
+  { id: 'akku', name: 'AKKU', short: 'HÄLT LÄNGER', cost: [10, 18, 30, 46] },
+  { id: 'grab', name: 'MÜLLGREIFER', short: 'GREIFT WEIT', cost: [10, 18, 30, 46] },
+  { id: 'talk', name: 'GUTE SPRÜCHE', short: 'HÖREN EHER ZU', cost: [12, 22, 36, 55] },
+  { id: 'scrub', name: 'SCHRUBBER', short: 'PUTZT SCHNELLER', cost: [8, 16, 28] },
+  { id: 'street', name: 'STREETWORK', short: 'KONTAKT VOR ORT', cost: [20, 36, 56], care: true },
+  { id: 'club', name: 'JUGENDCLUB', short: 'ORT ZUM FEIERN', cost: [20, 36, 56], care: true },
+  { id: 'wall', name: 'FREIE WAND', short: 'BILDER STATT TAGS', cost: [12, 24, 40], care: true },
+  { id: 'bins', name: 'GROSSE KÖRBE', short: 'FASSEN MEHR', cost: [10, 20, 34], care: true },
+  { id: 'hood', name: 'NACHBARSCHAFT', short: 'HILFT ÖFTER MIT', cost: [14, 26, 42], care: true },
+  { id: 'sweep', name: 'KEHRMASCHINE', short: 'FEGT VON ALLEIN', cost: [28, 50, 80], care: true },
+  { id: 'patrol', name: 'STREIFE', short: '1 WELLE RUHE', cost: [12] }, // für die nächste Welle, jede Buchung kostet mehr
 ];
+const UPGRADES = SHOP.filter(i => i.id !== 'patrol').map(i => i.id);
+const maxLevel = item => item.id === 'patrol' ? 1 : item.cost.length;
 const level = (S, item) => item.id === 'patrol' ? (S.patrol > 0 ? 1 : 0) : S.up[item.id];
-const price = (S, item) => item.id === 'patrol' ? item.cost[0] + 10 * S.patrols : item.cost[Math.min(item.cost.length - 1, level(S, item))];
-const stats = S => ({
-  speed: SPEED * (1 + 0.14 * S.up.scooter),
-  beam: BEAM + 20 * S.up.lamp, half: HALF + 0.05 * S.up.lamp,
-  battery: BATTERY * (1 + 0.35 * S.up.lamp), charge: 1.6 + 0.3 * S.up.lamp,
-  grab: 13 + 9 * S.up.grab,
-});
+const price = (S, item) => item.id === 'patrol' ? item.cost[0] + 5 * S.patrols + S.patrols ** 2 : item.cost[Math.min(item.cost.length - 1, level(S, item))]; // Streife: 12, 18, 26, 36, 48 ...
+const careCount = S => SHOP.reduce((n, i) => n + (i.care ? S.up[i.id] : 0), 0);
+// Figuren: gleiche Regeln, jede mit einer kleinen Stärke. Bilder stehen in art.js.
+const HEROES = {
+  fritz: { name: 'FRITZ', perk: 'KÖNIGLICHE LAMPE: LEUCHTET WEITER', beam: 1.15, intro: ['DER ALTE FRITZ MACHT NACHTSCHICHT.', 'BEFEHLEN HILFT NICHT MEHR. REDEN SCHON.'],
+    yes: 'OKAY, MAJESTÄT', talk: ['IST DAS EIN KOSTÜM?', 'COOLER HUT'], wind: 'FRITZ BEFIEHLT: WIND, HALT!' },
+  atze: { name: 'ATZE', perk: 'KENNT JEDEN: LEUTE HÖREN EHER ZU', talk0: 0.85, intro: ['ATZE DREHT SEINE RUNDE DURCH DIE NACHT.', 'ER KENNT HIER FAST JEDEN. REDEN HILFT.'],
+    yes: 'FÜR DICH IMMER', talk: ['COOLE CAP', 'WAS HÖRST DU DA?'], wind: 'ATZE RUFT: EY, WIND, CHILL MAL!' },
+  lotte: { name: 'LOTTE', perk: 'IMMER AUF TRAB: LÄUFT SCHNELLER', speed: 1.1, intro: ['LOTTE IST SCHNELLER ALS DER WIND.', 'MEISTENS. REDEN HILFT TROTZDEM.'],
+    yes: 'OKAY, CHEFIN', talk: ['COOLE JACKE', 'WO RENNST DU HIN?'], wind: 'LOTTE RUFT: WIND, ES REICHT!' },
+  dino: { name: 'DINO', perk: 'BELIEBT: NACHBARN HELFEN EHER', streak: 2, intro: ['DINO, HELD DER NACHT, IST UNTERWEGS.', 'WER IM KOSTÜM STECKT, BLEIBT GEHEIM.'],
+    yes: 'OKAY, DINO. RAWR.', talk: ['IST DAS EIN KOSTÜM?', 'RAWR!'], wind: 'DINO BRÜLLT DEN WIND AN' },
+};
+const HERO_IDS = Object.keys(HEROES);
+const stats = S => {
+  const h = HEROES[S.hero], up = S.up;
+  return {
+    speed: SPEED * (1 + 0.12 * up.scooter) * (h.speed || 1),
+    beam: (BEAM + 16 * up.lamp) * (h.beam || 1), half: HALF + 0.04 * up.lamp,
+    battery: BATTERY * (1 + 0.35 * up.akku), charge: 1.6 + 0.35 * up.akku,
+    grab: 13 + 8 * up.grab,
+    work: 0.8 ** up.scrub,                                         // Schrubben, Melden und Leeren gehen schneller
+    binCap: BIN_CAP + 3 * up.bins, binUse: BIN_USE + 0.08 * up.bins, // große Körbe fassen mehr und fangen mehr auf
+    streak: Math.max(2, STREAK - up.hood - (h.streak || 0)), helpers: 3 + up.hood, helpTime: HELP_TIME + 300 * up.hood,
+  };
+};
 
 // ---------- 2 Spiellogik (60 Schritte pro Sekunde, der Zustand S ist reines JSON) ----------
 // Figuren stoßen mit den Füßen an: Kasten 7 x 5 um den Fußpunkt, so passen sie auch durch eine Lücke von einer Zelle
@@ -188,8 +227,8 @@ function drop(S, kind, x, y) {
 }
 // Jemand hat etwas übrig: Steht ein Korb mit Platz in der Nähe, landet das meiste darin
 function discard(S, k) {
-  const bin = S.bins.find(b => b.fill < BIN_CAP && Math.hypot(b.x - k.x, b.y - k.y) < BIN_NEAR);
-  if (bin && rnd(S) < BIN_USE) { bin.fill++; S.binned++; return; }
+  const st = stats(S), bin = S.bins.find(b => b.fill < st.binCap && Math.hypot(b.x - k.x, b.y - k.y) < BIN_NEAR);
+  if (bin && rnd(S) < st.binUse) { bin.fill++; S.binned++; return; }
   drop(S, TYPES[k.g][1], k.x, k.y);
 }
 // Ein Tag landet an der nächsten freien Hauswand. Gibt es eine freie Wand, zieht es einen Teil der Sprayer von selbst dorthin.
@@ -211,18 +250,22 @@ function settle(S, k, fx, quiet) {
   if (!group || group.done || S.kids.some(o => o.id === k.id && !o.ok && !o.gone)) return;
   group.done = true;
   if (quiet) say(S, [TYPES[k.g][0] + ' BLEIBT RUHIG'], 120);
-  else if (fx) { S.p.battery = stats(S).battery; S.p.empty = false; say(S, [TYPES[k.g][0] + ' MACHT MIT']); fx('calm'); }
+  else if (fx) {
+    S.p.battery = stats(S).battery; S.p.empty = false; fx('calm');
+    if (group.rave) { S.coins += RAVE_COINS; S.raves++; say(S, ['DER RAVE RÄUMT AUF', 'DAFÜR GIBT ES ' + RAVE_COINS + ' TALER'], 200); }
+    else say(S, [TYPES[k.g][0] + ' MACHT MIT']);
+  }
 }
-const YES = ['OH, STIMMT.', 'RÄUM ICH WEG', 'MACH ICH', 'SORRY!', 'KLAR, FRITZ', 'GUTER PUNKT', 'OKAY, MAJESTÄT'];
+const YES = ['OH, STIMMT.', 'RÄUM ICH WEG', 'MACH ICH', 'SORRY!', 'GUTER PUNKT'];
 const DONE = ['ERLEDIGT', 'SO, WEG DAMIT', 'PASST'];
-const TALK = ['WAS GEHT?', 'SCHÖNER ABEND', 'HAHA!', 'ECHT JETZT?', 'UND DANN?', 'IST DAS EIN KOSTÜM?', 'COOLER HUT'];
+const TALK = ['WAS GEHT?', 'SCHÖNER ABEND', 'HAHA!', 'ECHT JETZT?', 'UND DANN?'];
 const WORK = ['ALLES GUT BEI EUCH?', 'WIE LÄUFT ES?', 'BRAUCHT IHR WAS?'];
 const CLUB_LINES = ['AB IN DEN CLUB', 'DRINNEN LÄUFT MUSIK', 'LIEBER KICKERN'];
 // Angesprochen: Die Person hört zu und räumt gleich ein Teil weg, mit Streetwork in der Nähe zwei
 function address(S, k, fx) {
   const sprayer = TYPES[k.g][1] === 'tag' && S.up.wall > 0 && easel();
-  k.ok = sprayer ? 3 : 1; k.jobs = S.workers.some(w => Math.hypot(w.x - k.x, w.y - k.y) < WORK_RANGE) ? 2 : 1; k.think = 0; k.tries = 0;
-  k.say = sprayer ? 'AB ZUR FREIEN WAND' : pick(S, YES); k.sayT = 90; S.talked++; fx('talk');
+  k.ok = sprayer ? 3 : 1; k.jobs = S.workers.some(w => Math.hypot(w.x - k.x, w.y - k.y) < WORK_RANGE) ? 3 : 2; k.think = 0; k.tries = 0;
+  k.say = sprayer ? 'AB ZUR FREIEN WAND' : pick(S, [...YES, 'KLAR, ' + HEROES[S.hero].name, HEROES[S.hero].yes]); k.sayT = 90; S.talked++; fx('talk');
   settle(S, k, fx);
 }
 // Von der Streife angesprochen: Die Person wird ruhig und macht keinen Müll mehr, räumt aber auch nichts weg. Dafür gibt es keine Punkte.
@@ -230,25 +273,25 @@ function calm(S, k, fx) {
   k.ok = 2; k.stay = 500 + rnd(S) * 500; k.say = 'ALLES KLAR'; k.sayT = 80; S.calmed++;
   settle(S, k, fx, true);
 }
-function addGroup(S, g, [hx, hy], size, fresh = false, stay = 1e9, club = false) {
+function addGroup(S, g, [hx, hy], size, fresh = false, stay = 1e9, club = false, rave = false) {
   const id = S.nextId++, X = hx * T, Y = hy * T;
   const near = () => {
     for (let i = 0; i < 60; i++) { const x = X + (rnd(S) - 0.5) * 90, y = Y + (rnd(S) - 0.5) * 60; if (free(x, y) && M.reach[cellOf(x, y)] && sees(X, Y, x, y)) return [x, y]; }
     return [X, Y];
   };
-  S.groups.push({ id, g, x: X, y: Y, done: club, stay });
+  S.groups.push({ id, g, x: X, y: Y, done: club, stay, rave });
   for (let i = 0; i < size; i++) {
     const [x, y] = near();
-    S.kids.push({ id, g, x, y, tx: x, ty: y, ax: x, ay: y, rest: rnd(S) * 100, litter: 300 + rnd(S) * 1500, talk: 0, ok: club ? 4 : 0, jobs: 0, think: 0, tries: 0, busy: 0, stay: 0, gone: 0, born: fresh ? 40 : 0, step: 0, face: 1, up: false, say: club && !i ? pick(S, CLUB_LINES) : '', sayT: club && !i ? 140 : 0 });
+    S.kids.push({ id, g, x, y, tx: x, ty: y, ax: x, ay: y, rest: rnd(S) * 100, litter: rave ? 150 + rnd(S) * 500 : 300 + rnd(S) * 1500, rave, talk: 0, ok: club ? 4 : 0, jobs: 0, think: 0, tries: 0, busy: 0, stay: 0, gone: 0, born: fresh ? 40 : 0, step: 0, face: 1, up: false, say: club && !i ? pick(S, CLUB_LINES) : '', sayT: club && !i ? 140 : 0 });
   }
   if (!club) for (let i = 0; i < START_LITTER; i++) drop(S, TYPES[g][1], ...near());
 }
-function newGame(mode, seed = 7, endless = false, event = 'none') {
+function newGame(mode, seed = 7, endless = false, event = 'none', hero = 'fritz') {
   const S = {
-    mode, seed, seed0: seed, endless, event, t: 0, time: 0, wait: 0, wave: 1, waveT: 0, bonus: 0, tidy: 0, tidied: 0, coins: 0, calls: 1, patrol: 0, patrols: 0, nextId: 0, next: 0,
-    picked: 0, helped: 0, emptied: 0, reported: 0, art: 0, talked: 0, calmed: 0, binned: 0, inClub: 0, peak: 0, streak: 0, streakT: 0, helpT: 0, helpWave: 0,
+    mode, seed, seed0: seed, endless, event, hero, t: 0, time: 0, wait: 0, wave: 1, waveT: 0, bonus: 0, tidy: 0, tidied: 0, coins: 0, calls: 1, patrol: 0, patrols: 0, nextId: 0, next: 0,
+    picked: 0, helped: 0, emptied: 0, reported: 0, art: 0, talked: 0, calmed: 0, binned: 0, inClub: 0, swept: 0, raves: 0, peak: 0, streak: 0, streakT: 0, helpT: 0, helpWave: 0,
     area: '', banner: 0, toast: [], toastT: 0, record: false, flash: null, gust: null, cards: [],
-    up: { scooter: 0, lamp: 0, grab: 0, street: 0, club: 0, wall: 0 }, found: [], flood: M.lights.map(() => -FLOOD_REST), cops: [], copT: 0, radios: [], workers: [], helpers: [],
+    up: Object.fromEntries(UPGRADES.map(id => [id, 0])), found: [], flood: M.lights.map(() => -FLOOD_REST), cops: [], copT: 0, radios: [], workers: [], helpers: [], sweepers: [],
     p: { x: M.start[0] * T, y: M.start[1] * T, aim: -Math.PI / 2, step: 0, dir: 'up', battery: BATTERY, on: false, empty: false },
     groups: [], kids: [], litter: [], bins: sites().bins.map(([x, y]) => ({ x, y, fill: 0, t: 0 })),
   };
@@ -270,8 +313,10 @@ function arrive(S, D) {
     S.kids.forEach((k, i) => { if (k.id === o.id && !k.ok && !k.gone) { k.gone = 1; k.ax = o.x; k.ay = o.y; if (!(i % 3)) { k.say = 'WIR ZIEHEN WEITER'; k.sayT = 90; } } });
   }
   const a = S.cur.arrivals[S.next];
-  if (!a || S.waveT < a.t || S.groups.filter(o => !o.done).length >= D.groups) return;
-  // Der Wunschort steht im Plan. Ist er besetzt, kommt der nächste freie an die Reihe. Wo Fritz gerade steht, spielt keine Rolle.
+  if (!a || S.waveT < a.t) return;
+  // Platz ist erst wieder, wenn eine Gruppe wirklich weg ist. Wer nach dem Ansprechen ruhig dableibt, hält den Treffpunkt besetzt.
+  if (S.groups.filter(o => S.kids.some(k => k.id === o.id && !k.gone && k.ok !== 4)).length >= D.groups) return;
+  // Der Wunschort steht im Plan. Ist er besetzt, kommt der nächste freie an die Reihe. Wo die Spielfigur gerade steht, spielt keine Rolle.
   const clear = s => !S.groups.some(o => Math.hypot(o.x - s[0] * T, o.y - s[1] * T) < 90);
   const order = M.spots.map((_, i) => M.spots[(a.spot + i) % M.spots.length]);
   const far = s => Math.hypot((s[0] - M.start[0]) * T, (s[1] - M.start[1]) * T) > 200;
@@ -284,7 +329,7 @@ function arrive(S, D) {
 }
 
 // Streife: Polizei und Ordnungsamt gehen zu zweit von Gruppe zu Gruppe. Wo sie stehen, wird nicht gemüllt und nicht gesprüht,
-// und wer länger angesprochen wird, bleibt ruhig. Aufräumen hilft dort niemand. Per Funk kurz, gebucht für zwei Wellen.
+// und wer länger angesprochen wird, bleibt ruhig. Aufräumen hilft dort niemand. Per Funk kurz, gebucht für die ganze nächste Welle.
 let trail = []; // Wegfelder von Streifen, Streetwork und Nachbarn. Nur ein Zwischenspeicher, gehört nicht zum Spielstand.
 const newCop = S => { const [x, y] = place(S, 70, 130) || [S.p.x, S.p.y]; return { x, y, group: -1, step: 0, face: 1, up: false, out: 0, born: 30 }; };
 function callPatrol(S, fx) {
@@ -332,25 +377,62 @@ function workStep(S) {
     if (!follow(w, trail[4 + i], 0.9) || Math.hypot(home.x - w.x, home.y - w.y) < 26) { w.rest = 420 + rnd(S) * 240; w.group = -1; w.say = pick(S, WORK); w.sayT = 110; }
   });
 }
-// Nachbarn: Wer sechs Teile in Folge aufhebt, bekommt für 20 Sekunden Hilfe. Einmal pro Welle.
+// Wegfeld zum nächsten losen Teil, für Nachbarn und Kehrmaschinen. Höchstens zweimal pro Sekunde neu berechnet.
+let looseT = 0;
+const looseField = S => { if (!trail[8] || S.t - looseT >= 30 || S.t < looseT) { trail[8] = flow(S.litter.filter(loose)); looseT = S.t; } return trail[8]; };
+const addHelpers = (S, n, frames) => { S.helpT = frames; for (let i = 0; i < n; i++) { const [x, y] = place(S, 30, 110) || [S.p.x, S.p.y]; S.helpers.push({ x, y, step: 0, face: 1, up: false, born: 30, out: 0 }); } };
+// Nachbarn: Wer sechs Teile in Folge aufhebt, bekommt für 20 Sekunden Hilfe. Einmal pro Welle. Mit guter Nachbarschaft früher, länger und zu mehreren.
 function helpStep(S, fx) {
+  const st = stats(S);
   if (S.streakT > 0 && --S.streakT === 0) S.streak = 0;
-  if (S.streak >= STREAK && !S.helpers.length && S.helpWave < S.wave) {
-    S.helpWave = S.wave; S.helpT = HELP_TIME; S.streak = 0;
-    for (let i = 0; i < 3; i++) { const [x, y] = place(S, 30, 110) || [S.p.x, S.p.y]; S.helpers.push({ x, y, step: 0, face: 1, up: false, born: 30, out: 0 }); }
+  if (S.streak >= st.streak && !S.helpers.length && S.helpWave < S.wave) {
+    S.helpWave = S.wave; S.streak = 0; addHelpers(S, st.helpers, st.helpTime);
     say(S, ['NACHBARN MACHEN MIT!', 'VIELE HÄNDE, SCHNELLES ENDE'], 200); fx('calm');
   }
   if (!S.helpers.length) return;
   if (--S.helpT === 0) { S.helpers.forEach(h => { h.out = 1; }); card(S, 'putz'); }
-  if (S.t % 30 === 0 || !trail[8]) trail[8] = flow(S.litter.filter(loose));
+  const d = looseField(S);
   for (const h of S.helpers) {
     if (h.born > 0) h.born--;
     if (h.out) { h.out++; continue; }
-    if (!follow(h, trail[8], 1.1)) h.step = 0;
+    if (!follow(h, d, 1.1)) h.step = 0;
     const i = S.litter.findIndex(l => loose(l) && Math.abs(l.x - h.x) < 10 && Math.abs(l.y - h.y) < 10);
     if (i >= 0) { S.litter.splice(i, 1); S.helped++; S.coins++; fx('pick'); }
   }
   S.helpers = S.helpers.filter(h => h.out <= 40);
+}
+// Kehrmaschine der Stadtreinigung: fährt von Teil zu Teil und nimmt loses mit. Tags, Sperrmüll und Körbe bleiben Handarbeit.
+// Was sie aufnimmt, bringt weder Taler noch Punkte. temp: nur auf Durchfahrt, so viele Schritte noch.
+const addSweeper = (S, temp = 0) => { const [x, y] = place(S, 60, 220) || [S.p.x, S.p.y]; S.sweepers.push({ x, y, step: 0, face: 1, up: false, born: 30, out: 0, rest: 0, temp }); };
+function sweepStep(S) {
+  while (S.sweepers.filter(w => !w.temp).length < S.up.sweep) addSweeper(S);
+  if (!S.sweepers.length) return;
+  const d = looseField(S);
+  for (const w of S.sweepers) {
+    if (w.born > 0) w.born--;
+    if (w.out) { w.out++; continue; }
+    if (w.temp && --w.temp === 0) { w.out = 1; continue; }
+    if (w.rest > 0) { w.rest--; w.step = 0; continue; }
+    if (!follow(w, d, SWEEP_SPEED)) w.step = 0;
+    const i = S.litter.findIndex(l => loose(l) && Math.abs(l.x - w.x) < 9 && Math.abs(l.y - w.y) < 9);
+    if (i >= 0) { S.litter.splice(i, 1); S.swept++; w.rest = SWEEP_REST; }
+  }
+  S.sweepers = S.sweepers.filter(w => w.out <= 40);
+}
+// Seltenes Ereignis laut Nachtplan: ein spontaner Rave, ein Lauftreff, der im Laufen aufhebt, oder eine Kehrmaschine auf Durchfahrt
+function special(S, fx) {
+  const e = S.cur.special;
+  if (!e || S.waveT !== e.t) return;
+  if (e.kind === 'rave') {
+    const clear = s => !S.groups.some(o => Math.hypot(o.x - s[0] * T, o.y - s[1] * T) < 90);
+    const spot = M.spots.map((_, i) => M.spots[(e.spot + i) % M.spots.length]).find(clear);
+    if (!spot) return;
+    addGroup(S, e.g, spot, e.size, true, 32 * 60, false, true);
+    say(S, ['SPONTANER RAVE!', 'HÖREN ALLE ZU, RÄUMEN SIE AUF'], 230); fx('rave');
+  } else if (e.kind === 'run') {
+    if (S.helpers.length) return;
+    addHelpers(S, 3, 14 * 60); say(S, ['DER LAUFTREFF KOMMT VORBEI', 'DIE HEBEN IM LAUFEN MÜLL AUF'], 220); fx('calm');
+  } else { addSweeper(S, 16 * 60); say(S, ['DIE KEHRMASCHINE FÄHRT DURCH', 'IM SHOP BLEIBT SIE FÜR IMMER'], 220); fx('wave'); }
 }
 // Wind: vier Sekunden Vorwarnung, dann trägt die Böe alles Leichte davon. Volle Körbe verlieren Papier.
 function windStep(S, fx) {
@@ -360,7 +442,7 @@ function windStep(S, fx) {
   const [name, wx, wy] = WINDS[w.dir];
   if (S.waveT === w.t - GUST_WARN) { say(S, ['WIND AUS ' + name, 'LEICHTES FLIEGT GLEICH DAVON'], 220); fx('wind'); }
   if (S.waveT === w.t) {
-    for (const b of S.bins) if (b.fill >= BIN_CAP) { b.fill -= 2; for (const d of [5, 11]) drop(S, 'paper', b.x + wx * d + wy * 4, b.y + wy * d + 3); }
+    for (const b of S.bins) if (b.fill >= stats(S).binCap) { b.fill -= 2; for (const d of [5, 11]) drop(S, 'paper', b.x + wx * d + wy * 4, b.y + wy * d + 3); }
     for (const u of w.drift) { const [x, y] = anchor(M.cells[Math.floor(u * M.cells.length)]); drop(S, 'paper', x, y); }
     fx('gust');
   }
@@ -373,15 +455,15 @@ function windStep(S, fx) {
 
 function buy(S, id) {
   const item = SHOP.find(i => i.id === id), cost = price(S, item);
-  if (level(S, item) >= item.max) return 'max';
+  if (level(S, item) >= maxLevel(item)) return 'max';
   if (S.coins < cost) return 'poor';
   S.coins -= cost;
-  if (id === 'patrol') { S.patrol = PATROL_WAVES; S.patrols++; card(S, 'streife'); } else S.up[id]++;
+  if (id === 'patrol') { S.patrol = 1; S.patrols++; card(S, 'streife'); } else S.up[id]++;
   if (id === 'street') card(S, 'street');
   return 'ok';
 }
 function endWave(S, fx) {
-  S.bonus = 3 + S.wave + (S.event === 'silvester' ? 3 : 0); S.coins += S.bonus; // Silvester ist härter und bringt mehr Taler
+  S.bonus = 3 + Math.ceil(S.wave / 2) + (S.event === 'silvester' ? 2 : 0); S.coins += S.bonus; // Silvester ist härter und bringt mehr Taler
   S.tidied = Math.max(0, TIDY - load(S)); S.tidy += S.tidied; // je weniger am Ende der Welle offen ist, desto mehr Punkte
   S.p.on = false; S.wait = 50; S.gust = null;
   if (S.patrol > 0) S.patrol--;
@@ -427,7 +509,7 @@ function step(S, input, fx) {
     S.litter = S.litter.filter(l => {
       if (l.kind === 'tag' || l.big) { // kurz davor stehen bleiben
         if (Math.abs(l.x - p.x) > 13 || Math.abs(l.y - p.y) > 13) { l.scrub = Math.max(0, l.scrub - 1); return true; }
-        if (++l.scrub < (l.big ? REPORT : SCRUB)) return true;
+        if (++l.scrub < (l.big ? REPORT : SCRUB) * st.work) return true;
         if (l.big) { S.reported++; S.coins += 3; card(S, 'sperr'); say(S, ['GEMELDET!', 'DIE STADTENTSORGUNG HOLT ES AB']); } else { S.picked++; S.coins += 2; card(S, 'tag'); }
         fx('pick'); return false;
       }
@@ -439,7 +521,7 @@ function step(S, input, fx) {
     // Papierkorb leeren: kurz daneben stehen. Ein leerer Korb fängt wieder das meiste auf.
     for (const b of S.bins) {
       if (!b.fill || Math.abs(b.x - p.x) > 11 || Math.abs(b.y - p.y) > 11) { b.t = 0; continue; }
-      if (++b.t < EMPTY) continue;
+      if (++b.t < EMPTY * st.work) continue;
       S.coins += b.fill > 2 ? 2 : 1; b.fill = 0; b.t = 0; S.emptied++; card(S, 'korb'); fx('pick');
     }
     S.radios = S.radios.filter(r => {
@@ -458,7 +540,7 @@ function step(S, input, fx) {
       const at = place(S, 30, 240);
       if (at) { S.litter.push({ x: at[0], y: at[1], kind: 'bang' }); S.flash = { x: at[0], y: at[1], t: 16 }; fx('bang'); }
     }
-    windStep(S, fx); helpStep(S, fx); workStep(S);
+    special(S, fx); windStep(S, fx); helpStep(S, fx); workStep(S); sweepStep(S);
 
     // Entdeckungen: Wissen, Taler und ein voller Akku
     M.finds.forEach((f, i) => {
@@ -539,12 +621,12 @@ function step(S, input, fx) {
           const tx = home.x + (rnd(S) - 0.5) * 110, ty = home.y + (rnd(S) - 0.5) * 70;
           if (free(tx, ty) && sees(k.x, k.y - 2, tx, ty - 2)) { k.tx = tx; k.ty = ty; break; }
         }
-        if (rnd(S) < 0.2 && !k.sayT) { k.say = pick(S, TALK); k.sayT = 100; }
+        if (rnd(S) < 0.2 && !k.sayT) { k.say = pick(S, [...TALK, ...HEROES[S.hero].talk]); k.sayT = 100; }
       } else { k.step += 0.6; k.face = ex < 0 ? -1 : 1; k.up = ey < -Math.abs(ex); }
     }
     // Streetwork in der Nähe: Die Gruppe redet, statt zu müllen. Der Abstand zwischen zwei Teilen verdoppelt sich.
     if (S.mode === 'play' && !k.ok && (k.litter -= S.workers.some(w => Math.hypot(w.x - k.x, w.y - k.y) < WORK_RANGE) ? 0.5 : 1) <= 0) {
-      k.litter = (1700 + rnd(S) * 1300) * D.litter;
+      k.litter = (1700 + rnd(S) * 1300) * D.litter * (k.rave ? 0.5 : 1);
       if (TYPES[k.g][1] === 'tag') spray(S, k); else discard(S, k);
       if (TYPES[k.g][1] === 'bang') { S.flash = { x: k.x, y: k.y, t: 16 }; if (Math.hypot(k.x - p.x, k.y - p.y) < 220) fx('bang'); }
     }
@@ -559,10 +641,24 @@ function step(S, input, fx) {
 }
 
 // ---------- 3 Ton ----------
+// Hintergrundmusik: fünf ruhige Stücke, mit jeder Welle kommt das nächste. Töne als Halbton über C4.
+// chords: ein Akkord je Takt aus acht Achteln, [Grundton, moll]. arp: welcher Akkordton auf welchem Achtel klingt.
+// lead: Melodie als [Ton oder null, Achtel]. Sie setzt jeden zweiten Durchgang aus, damit sich nichts festfrisst.
+const TRACKS = [
+  { step: 0.27, chords: [[9, 1], [5, 0], [0, 0], [7, 0]], arp: [0, 2, 1, 2, 3, 2, 1, 2], // Nachtbus
+    lead: [[16, 2], [19, 2], [21, 3], [null, 1], [21, 2], [19, 2], [17, 3], [null, 1], [16, 2], [14, 2], [12, 3], [null, 1], [14, 3], [11, 1], [14, 2], [null, 2]] },
+  // „Königliches Thema“: Friedrich II. gab es Bach 1747 in Potsdam vor. Hier langsam und eine Oktave tiefer begleitet.
+  { step: 0.15, tune: [[12, 4], [15, 4], [19, 4], [20, 4], [11, 6], [null, 2], [19, 4], [18, 4], [17, 4], [16, 4], [15, 6], [14, 2], [13, 2], [12, 2], [11, 2], [7, 2], [12, 2], [17, 2], [15, 4], [14, 4], [12, 6], [null, 14]] },
+  { step: 0.34, chords: [[2, 1], [10, 0], [5, 0], [0, 0]], arp: [0, 1, 2, 3, 2, 1, 2, 1], // Havelnebel
+    lead: [[21, 4], [17, 4], [22, 4], [17, 2], [14, 2], [21, 4], [24, 4], [19, 6], [null, 2]] },
+  { step: 0.25, chords: [[0, 0], [9, 1], [5, 0], [7, 0]], arp: [0, null, 2, 1, 3, null, 2, 1], // Laternen
+    lead: [[null, 2], [16, 1], [19, 1], [24, 2], [19, 2], [null, 2], [16, 1], [21, 1], [24, 2], [21, 2], [null, 2], [17, 1], [21, 1], [24, 2], [21, 2], [23, 2], [19, 2], [14, 2], [null, 2]] },
+  { step: 0.23, drive: true, chords: [[4, 1], [0, 0], [7, 0], [2, 0]], arp: [null, 2, null, 1, null, 2, 3, 1], // Spätschicht
+    lead: [[16, 1], [null, 1], [16, 1], [19, 1], [null, 4], [16, 1], [null, 1], [16, 1], [19, 1], [21, 2], [19, 2], [14, 1], [null, 1], [14, 1], [19, 1], [null, 4], [18, 2], [14, 2], [21, 3], [null, 1]] },
+];
+for (const t of TRACKS) if (t.lead) { t.line = []; let at = 0; for (const [n, len] of t.lead) { if (n !== null) t.line[at] = [n, len]; at += len; } t.bars = at / 8; }
 const sound = {
-  ctx: null, muted: false, next: 0, i: 0,
-  // „Königliches Thema“: Friedrich II. gab es Bach 1747 in Potsdam vor. [Halbton über C4, Achtel]
-  tune: [[12, 4], [15, 4], [19, 4], [20, 4], [11, 6], [null, 2], [19, 4], [18, 4], [17, 4], [16, 4], [15, 6], [14, 2], [13, 2], [12, 2], [11, 2], [7, 2], [12, 2], [17, 2], [15, 4], [14, 4], [12, 6], [null, 6]],
+  ctx: null, muted: false, next: 0, i: 0, track: -1,
   unlock() {
     if (!this.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (A) this.ctx = new A(); }
     if (this.ctx && this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
@@ -596,21 +692,28 @@ const sound = {
       club: () => seq([523, 784], 0.1, 0.03),
       flood: () => { this.note(90, t, 0.25, 0.1, 'sawtooth', 0.6); this.note(1200, t + 0.1, 0.5, 0.02, 'triangle'); },
       siren: () => seq([440, 587, 440, 587], 0.24, 0.04), // Tatütata
+      rave: () => seq([196, 196, 262, 196, 311, 262], 0.11, 0.05),
     })[name]?.();
   },
-  music(playing) {
+  music(playing, track = 0) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const now = this.ctx.currentTime;
+    const now = this.ctx.currentTime, T = TRACKS[track % TRACKS.length], hz = n => 261.63 * 2 ** (n / 12);
     if (!playing || this.muted) { this.next = 0; return; }
+    if (track !== this.track) { this.track = track; this.i = 0; this.next = now + 0.4; } // neues Stück nach einer kurzen Pause
     if (!this.next || this.next < now - 0.5) this.next = now + 0.1;
-    while (this.next < now + 0.2) {
-      const [n, len] = this.tune[this.i++ % this.tune.length], d = len * 0.135;
-      if (n !== null) {
-        const f = 261.63 * 2 ** (n / 12);
-        this.note(f, this.next, d * 0.95, 0.014);
-        this.note(f / 4, this.next, d * 0.6, 0.035, 'triangle');
+    while (this.next < now + 0.25) {
+      const i = this.i++;
+      if (T.tune) { // einstimmiges Thema mit Bass
+        const [n, len] = T.tune[i % T.tune.length], d = len * T.step;
+        if (n !== null) { this.note(hz(n), this.next, d * 0.95, 0.02, 'triangle'); this.note(hz(n - 24), this.next, d * 0.6, 0.03, 'triangle'); }
+        this.next += d; continue;
       }
-      this.next += d;
+      const at = i % 8, bar = Math.floor(i / 8), pass = Math.floor(bar / T.bars), [root, minor] = T.chords[bar % T.chords.length];
+      const low = root > 6 ? root - 12 : root, tones = [0, minor ? 3 : 4, 7, 12], a = T.arp[pass % 2 ? 7 - at : at], lead = pass % 2 ? T.line[i % (T.bars * 8)] : null;
+      if (at === 0 || at === 4 || (T.drive && at % 2 === 0)) this.note(hz(low - 12 + (at === 4 ? 7 : 0)), this.next, T.step * (T.drive ? 1.5 : 3), 0.032, 'triangle');
+      if (a !== null) this.note(hz(low + tones[a]), this.next, T.step * 1.6, 0.011, 'sine');
+      if (lead) this.note(hz(lead[0]), this.next, T.step * lead[1] * 0.95, 0.018, 'triangle');
+      this.next += T.step;
     }
   },
 };
@@ -647,14 +750,14 @@ function draw() {
   for (const r of S.radios) blit(g, radio, r.x - 3, r.y - 9);
 
   // Alles Stehende nach Fußpunkt sortiert zeichnen
-  const items = [], covered = title ? [...S.kids, ...S.litter] : [p, ...S.kids, ...S.cops, ...S.workers, ...S.helpers, ...S.litter, ...S.radios], ray = p.on ? beam(p, st) : null;
+  const items = [], covered = title ? [...S.kids, ...S.litter] : [p, ...S.kids, ...S.cops, ...S.workers, ...S.helpers, ...S.sweepers, ...S.litter, ...S.radios], ray = p.on ? beam(p, st) : null;
   for (const [img, x, y, fade] of M.scenery) if (seen(x, y - img.height, img.width, img.height)) items.push([y, () => {
     // Baumkronen und Bahnbrücken werden durchsichtig, wenn jemand oder etwas dahinter ist
     if (fade && covered.some(o => o.y < y && o.y > y - img.height + 4 && o.x > x && o.x < x + img.width)) g.globalAlpha = 0.4;
     g.drawImage(img, x, y - img.height); g.globalAlpha = 1;
   }]);
   for (const l of S.litter) if (l.kind === 'tag' && seen(l.x - 7, l.y - 18, 14, 10)) items.push([l.y - 2, () => g.drawImage(TAGS[l.v], l.x - 7, l.y - 18)]); // Graffiti sitzt auf der Wand: bei gleicher Höhe nach dem Haus und vor den Figuren
-  for (const b of S.bins) if (seen(b.x - 4, b.y - 8, 8, 9)) items.push([b.y, () => blit(g, binImg[b.fill >= BIN_CAP ? 2 : b.fill > 1 ? 1 : 0], b.x - 4, b.y - 7)]);
+  for (const b of S.bins) if (seen(b.x - 4, b.y - 8, 8, 9)) items.push([b.y, () => blit(g, binImg[b.fill >= st.binCap ? 2 : b.fill > 1 ? 1 : 0], b.x - 4, b.y - 7)]);
   // Gekaufte Angebote stehen sichtbar in der Stadt: Clubwagen und freie Wand, auf der die Bilder bleiben
   const site = sites(), prop = (img, [x, y], extra) => {
     const top = y + 4 - img.height;
@@ -679,11 +782,15 @@ function draw() {
     if ((c.out || c.born > 0) && S.t % 4 < 2) return;
     shadow(c.x, c.y); blit(g, cop[c.up ? 'back' : 'front'][c.step ? 1 + Math.floor(c.step / 7) % 2 : 0], c.x - 6, c.y - 14, c.face < 0);
   }]);
+  for (const w of S.sweepers) if (seen(w.x - 10, w.y - 14, 20, 16)) items.push([w.y, () => {
+    if ((w.out || w.born > 0) && S.t % 4 < 2) return;
+    shadow(w.x, w.y); blit(g, sweeper[w.step ? Math.floor(w.step / 4) % 2 : 0], w.x - 8, w.y - 9, w.face < 0);
+  }]);
   if (!title) items.push([p.y, () => {
     const side = p.dir === 'left' || p.dir === 'right', ride = S.up.scooter > 0;
-    const img = (fritz[p.dir === 'left' ? 'right' : p.dir])[p.step && !ride ? 1 + Math.floor(p.step / 8) % 2 : 0];
+    const img = (heroes[S.hero][p.dir === 'left' ? 'right' : p.dir])[p.step && !ride ? 1 + Math.floor(p.step / 8) % 2 : 0];
     shadow(p.x, p.y);
-    if (ride && side) blit(g, LITTER.scooter, p.x - 8, p.y - 7, p.dir === 'left'); // Fritz steht auf seinem eigenen Roller
+    if (ride && side) blit(g, LITTER.scooter, p.x - 8, p.y - 7, p.dir === 'left'); // die Figur steht auf ihrem eigenen Roller
     blit(g, img, p.x - 7, p.y - (ride ? 19 : 16), p.dir === 'left');
     if (ride && !side) blit(g, scooterFront, p.x - 3.5, p.y - 6);
   }]);
@@ -697,7 +804,8 @@ function draw() {
   for (const [x, y, r, k] of M.glows) if (seen(x - r, y - r, r * 2, r * 2)) pool(x, y, r, k); // angestrahlte Wahrzeichen
   M.lights.forEach((l, i) => { if (S.flood[i] > 0 && (S.flood[i] > 90 || S.t % 8 < 5)) for (const [x, y, r] of l.pools) pool(x * T, y * T, r, 0.55); });
   for (const c of S.cops) pool(c.x, c.y - 8, 26, 0.3);
-  for (const o of [...S.workers, ...S.helpers]) pool(o.x, o.y - 8, 20, 0.28);
+  for (const o of [...S.workers, ...S.helpers, ...S.sweepers]) pool(o.x, o.y - 8, 20, 0.28);
+  for (const o of S.groups) if (o.rave && !o.done) pool(o.x, o.y - 8, 46, 0.4);
   if (S.up.club && site.club) pool(site.club[0] + 29, site.club[1] - 12, 46, 0.45);
   if (S.up.wall && site.wall) pool(site.wall[0] + 23, site.wall[1] - 10, 38, 0.4);
   if (!title) pool(p.x, p.y - 8, 24, 0.3);
@@ -711,20 +819,26 @@ function draw() {
     g.fillStyle = on ? 'rgba(70,130,255,.3)' : 'rgba(70,130,255,.08)'; g.beginPath(); g.arc(Math.round(c.x), Math.round(c.y - 8), 24, 0, 7); g.fill();
     g.fillStyle = on ? '#bfe0ff' : '#3f7fe0'; g.fillRect(Math.round(c.x) - 1, Math.round(c.y) - 17, 3, 2);
   }
+  for (const o of S.groups) if (o.rave && !o.done && seen(o.x - 44, o.y - 40, 88, 60)) { // Lichtorgel: drei Farben im Wechsel
+    [['rgba(255,95,162,.2)', -18], ['rgba(77,225,255,.2)', 0], ['rgba(157,255,77,.2)', 18]].forEach(([col, dx], j) => {
+      if ((Math.floor(S.t / 12) + j) % 3 === 0) return;
+      g.fillStyle = col; g.beginPath(); g.arc(Math.round(o.x + dx), Math.round(o.y - 10), 20, 0, 7); g.fill();
+    });
+  }
   if (!title) {
     // Müll blitzt ab und zu auf, auch im Dunkeln und hinter Häusern
     g.fillStyle = '#fff3c4';
     for (const l of S.litter) {
       const up = l.kind === 'tag' ? 13 : 3;
       if (seen(l.x - 3, l.y - up - 3, 6, 6) && (S.t + l.x * 7 + l.y * 13) % 150 < 12) { g.fillRect(l.x - 2, l.y - up, 5, 1); g.fillRect(l.x, l.y - up - 2, 1, 5); }
-      if (l.scrub > 0) { g.fillStyle = INK; g.fillRect(l.x - 8, l.y - 24, 16, 4); g.fillStyle = '#9fe8ff'; g.fillRect(l.x - 7, l.y - 23, Math.round(14 * l.scrub / (l.big ? REPORT : SCRUB)), 2); g.fillStyle = '#fff3c4'; }
+      if (l.scrub > 0) { g.fillStyle = INK; g.fillRect(l.x - 8, l.y - 24, 16, 4); g.fillStyle = '#9fe8ff'; g.fillRect(l.x - 7, l.y - 23, Math.min(14, Math.round(14 * l.scrub / ((l.big ? REPORT : SCRUB) * st.work))), 2); g.fillStyle = '#fff3c4'; }
     }
     // Funkgeräte, Entdeckungen und Schalter funkeln dauernd
     const pulse = Math.floor(S.t / 9) % 4, r = pulse === 3 ? 1 : pulse;
     for (const o of S.radios) star(g, o.x, o.y - 12, 1 + r, '#7db4ff');
     for (const b of S.bins) { // Balken beim Leeren, sonst blinkt ein voller Korb orange
-      if (b.t > 0) { g.fillStyle = INK; g.fillRect(b.x - 8, b.y - 15, 16, 4); g.fillStyle = '#9fe8ff'; g.fillRect(b.x - 7, b.y - 14, Math.round(14 * b.t / EMPTY), 2); }
-      else if (b.fill >= BIN_CAP && seen(b.x - 4, b.y - 16, 8, 8)) star(g, b.x, b.y - 12, 1 + r, '#ff9d4d');
+      if (b.t > 0) { g.fillStyle = INK; g.fillRect(b.x - 8, b.y - 15, 16, 4); g.fillStyle = '#9fe8ff'; g.fillRect(b.x - 7, b.y - 14, Math.min(14, Math.round(14 * b.t / (EMPTY * st.work))), 2); }
+      else if (b.fill >= st.binCap && seen(b.x - 4, b.y - 16, 8, 8)) star(g, b.x, b.y - 12, 1 + r, '#ff9d4d');
     }
     M.finds.forEach((f, i) => { if (!S.found.includes(i)) { star(g, f.x * T, f.y * T - 6, 2 + r, '#9fe8ff'); star(g, f.x * T, f.y * T - 6, 1, '#ffffff'); } });
     M.lights.forEach((l, i) => { if (S.flood[i] <= -FLOOD_REST) star(g, l.x * T, l.y * T - 14, 1 + r, '#ffd257'); });
@@ -772,7 +886,7 @@ function sky(g) {
 
 // Einführung: sechs kurze Zeilen mit Bild, passend zu Tasten oder Bildschirmtasten
 const HELP = () => [
-  [fritz.down[0], touch ? 'LAUFEN: STICK ODER DAUMEN LINKS' : 'LAUFEN: PFEILTASTEN ODER WASD', 'DER PFEIL ZEIGT ZUR NÄCHSTEN GRUPPE'],
+  [heroes[ui.hero].down[0], touch ? 'LAUFEN: STICK ODER DAUMEN LINKS' : 'LAUFEN: PFEILTASTEN ODER WASD', 'DER PFEIL ZEIGT ZUR NÄCHSTEN GRUPPE'],
   [kidSprites[0].front[0], 'LEUTE ANLEUCHTEN, BIS SIE ZUHÖREN', touch ? 'ROTE TASTE HALTEN, DANN HELFEN SIE MIT' : 'LEERTASTE HALTEN, DANN HELFEN SIE MIT'],
   [LITTER.pizza, 'MÜLL EINSAMMELN: DRÜBERLAUFEN', 'TAG, KORB, SOFA: KURZ DANEBEN STEHEN'],
   [cop.front[0], touch ? 'BLAUE TASTE RUFT DIE STREIFE' : 'TASTE E RUFT DIE STREIFE', 'SIE SPRICHT GRUPPEN IN DER NÄHE AN'],
@@ -805,7 +919,7 @@ function boardScreen(g, center, mid, half) {
 function cardScreen(g, center, veil, half) {
   const f = FACTS[ui.card], more = CARD_IDS.filter(id => save.cards[id] === 1 && id !== ui.card).length;
   veil(0, H, 0.88);
-  center('NEU IN FRITZ HEFT', half - 56, '#8fe0b0');
+  center('NEU IM HEFT', half - 56, '#8fe0b0');
   center(f.a, half - 38, '#ffd257', 2); center(f.b, half - 22);
   center('BELEGT. QUELLE UND GRENZE STEHEN IM HEFT', half - 4, '#b9b4d6');
   if (more) center('NOCH ' + more + (more > 1 ? ' NEUE KARTEN' : ' NEUE KARTE') + ' IM HEFT', half + 46, '#b9b4d6');
@@ -819,10 +933,10 @@ function hud(g, cx, cy) {
     veil(0, H, ui.help || ui.board ? 0.82 : 0.45);
     if (ui.help) return helpScreen(g, center, mid, half);
     if (ui.board) return boardScreen(g, center, mid, half);
-    const top = half - 74;
+    const top = half - 80;
     if (ui.mode === null) {
       center('POTSDAM', top, '#ffd257', 5); center('BEI NACHT', top + 33, '#ffffff', 3);
-      center('DER ALTE FRITZ MACHT NACHTSCHICHT.', top + 60); center('BEFEHLEN HILFT NICHT MEHR. REDEN SCHON.', top + 70);
+      HEROES[ui.hero].intro.forEach((line, i) => center(line, top + 60 + i * 10));
     } else {
       center((ui.mode ? 'ENDLOS' : 'EINE NACHT') + ': WO GEHT ES HIN?', half - 76, '#ffd257');
       center(MAPS[M.id].sub, half + 48);
@@ -834,11 +948,9 @@ function hud(g, cx, cy) {
   if (ui.card && S.mode !== 'play') return cardScreen(g, center, veil, half);
   if (S.mode === 'shop') {
     veil(0, H);
-    center('WELLE ' + S.wave + ' GESCHAFFT', half - 84, '#ffd257', textWidth('WELLE 10 GESCHAFFT', 2) < W - 70 ? 2 : 1);
-    center('DU HAST ' + S.coins + ' TALER' + (S.tidied ? ', SAUBER: +' + S.tidied + ' PUNKTE' : ''), half - 66, '#ffd257');
-    if (S.wait) return;
-    text(g, 'SOFORTHILFE', mid - 49, half - 55, '#ffffff', 1, 0.5); text(g, 'VORBEUGEN', mid + 49, half - 55, '#8fe0b0', 1, 0.5);
-    center(ui.note || 'WAS DU KAUFST, STEHT DANACH IN DER STADT', half + 68);
+    const L = shopLayout(), full = L.head > 20, coins = 'DU HAST ' + S.coins + ' TALER' + (S.tidied ? ', SAUBER: +' + S.tidied + ' PUNKTE' : '');
+    if (full) { center('WELLE ' + S.wave + ' GESCHAFFT', L.top - 35, '#ffd257', textWidth('WELLE 10 GESCHAFFT', 2) < W - 70 ? 2 : 1); center(coins, L.top - 19, '#ffd257'); }
+    if (!S.wait) center(ui.note || (full ? 'LILA HILFT SOFORT, GRÜN BEUGT VOR' : coins), L.top - 9, ui.note || !full ? '#ffffff' : '#b9b4d6');
     return;
   }
   const bar = (x, y, w, v, col) => { g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, 7); g.fillStyle = '#59528a'; g.fillRect(x, y, w, 5); g.fillStyle = col; g.fillRect(x, y, Math.round(w * v), 5); };
@@ -849,7 +961,7 @@ function hud(g, cx, cy) {
     text(g, 'WELLE ' + S.wave + (S.endless ? '' : '/' + NIGHT_WAVES), 94, 7, '#ffffff');
     text(g, clock(Math.max(0, left) + 59), 94, 17, left < 600 && S.t % 40 < 20 ? '#ffd257' : '#ffffff');
     text(g, 'TALER ' + S.coins, 6, 27, '#ffd257');
-    text(g, S.patrol ? 'STREIFE ' + S.patrol : 'FUNK ' + S.calls, 94, 27, S.cops.length ? '#7db4ff' : '#ffffff');
+    text(g, S.patrol ? 'STREIFE DA' : 'FUNK ' + S.calls, 94, 27, S.cops.length ? '#7db4ff' : '#ffffff');
     if (S.gust && (S.gust.in <= 0 || S.t % 30 < 20)) { // Windrichtung als Pfeil
       const [, wx, wy] = WINDS[S.gust.dir], a = Math.atan2(wy, wx);
       text(g, 'WIND', 6, 37, '#9fe8ff'); g.fillStyle = '#9fe8ff'; trace(g, [0, 2.4, -2.4].map(o => [35 + Math.cos(a + o) * 5, 39 + Math.sin(a + o) * 5])); g.fill();
@@ -878,7 +990,7 @@ function hud(g, cx, cy) {
   const sendable = !!BOARD.url && points(S) > 0, win = S.mode === 'win', prev = ui.prev, y = half - 66;
   veil(0, H);
   center(win ? M.name + ' SCHLÄFT' : 'ÜBERLASTET', y, win ? '#ffd257' : '#f0655a', 2);
-  const count = test => S.litter.filter(test).length, care = S.up.street + S.up.club + S.up.wall;
+  const count = test => S.litter.filter(test).length, care = careCount(S);
   const rows = prev ? [
     ['JETZT: ' + points(S) + ' PUNKTE, WELLE ' + S.wave], ['ZUVOR: ' + prev.points + ' PUNKTE, WELLE ' + prev.wave],
     ['HÖCHSTENS OFFEN: JETZT ' + S.peak + ', ZUVOR ' + prev.peak], ['VORBEUGEN GEKAUFT: JETZT ' + care + ', ZUVOR ' + prev.care],
@@ -886,7 +998,7 @@ function hud(g, cx, cy) {
   ] : [
     [points(S) + ' PUNKTE, WELLE ' + S.wave], [S.picked + ' SELBST, ' + S.helped + ' GEMEINSAM AUFGERÄUMT'],
     [S.talked + ' ANGESPROCHEN, ' + S.art + ' BILDER, ' + S.found.length + ' ENTDECKT'],
-    win ? [S.binned + ' TEILE IM PAPIERKORB, ' + S.inClub + ' IM CLUB'] : ['OFFEN: ' + count(loose) + ' MÜLL, ' + count(l => l.kind === 'tag') + ' TAGS, ' + count(l => l.big) + ' SPERRMÜLL', '#f0655a'],
+    win ? [S.binned + ' IM KORB, ' + S.swept + ' GEKEHRT, ' + S.inClub + ' IM CLUB'] : ['OFFEN: ' + count(loose) + ' MÜLL, ' + count(l => l.kind === 'tag') + ' TAGS, ' + count(l => l.big) + ' SPERRMÜLL', '#f0655a'],
   ];
   rows.push([S.record ? 'NEUER REKORD!' : 'REKORD HIER: ' + (best || '-') + ' PUNKTE', '#ffd257']);
   rows.forEach(([s, col], i) => center(s, y + 19 + i * 9, col));
@@ -903,15 +1015,16 @@ if (!save.moved) { save.maps.stadt.endless = Math.max(save.maps.stadt.endless, N
 save.tips = save.tips || {}; // Tipps, die schon einmal gezeigt wurden
 save.cards = save.cards || {}; // Faktenkarten: 1 gefunden, 2 gelesen
 const persist = () => store.set('potsdam-nacht', JSON.stringify(save));
-if (save.v !== 2) { // Fassung 2 zählt anders: alte Rekorde gelten nicht mehr, Entdeckungen bleiben, die Einführung kommt noch einmal
+if (save.v !== 3) { // Fassung 3 hat kürzere Wellen und zählt anders: alte Rekorde gelten nicht mehr, Entdeckungen und Karten bleiben
   for (const id of MAP_IDS) save.maps[id].night = save.maps[id].endless = 0;
-  save.tips = {}; save.seen = 0; save.v = 2; persist();
+  if (save.v !== 2) { save.tips = {}; save.seen = 0; } // wer noch die erste Fassung kennt, sieht die Einführung noch einmal
+  save.v = 3; persist();
 }
 
-// mode: null Hauptmenü, sonst gewählter Modus (true = endlos). help: Einführung offen, bei der ersten Runde mit dem Ziel danach.
+// hero: gewählte Figur. mode: null Hauptmenü, sonst gewählter Modus (true = endlos). help: Einführung offen, bei der ersten Runde mit dem Ziel danach.
 // board: offene Bestenliste. sent: Diese Runde steht schon in der Bestenliste. card: Faktenkarte, die gerade gezeigt wird. heft: Heft offen.
 // done: Ergebnis der letzten beendeten Nacht. prev: Ergebnis derselben Nacht davor, für den Vergleich.
-const ui = { mode: null, last: false, map: MAP_IDS.includes(save.last) ? save.last : 'stadt', event: EVENT_IDS.includes(save.event) ? save.event : 'none', note: '', help: null, board: null, sent: false, sending: false, asked: -1e9,
+const ui = { mode: null, last: false, hero: HERO_IDS.includes(save.hero) ? save.hero : 'fritz', map: MAP_IDS.includes(save.last) ? save.last : 'stadt', event: EVENT_IDS.includes(save.event) ? save.event : 'none', note: '', help: null, board: null, sent: false, sending: false, asked: -1e9,
   card: null, cardKey: '', heft: false, run: 0, done: null, prev: null };
 useMap(ui.map);
 let S = newGame('title', 7, false, ui.event), paused = false;
@@ -976,14 +1089,32 @@ const renderHelp = () => {
   label(el('go'), [[first ? 'LOS GEHT ES' : 'ZURÜCK']]);
   el('go').setAttribute('aria-label', (first ? 'Los geht es. ' : 'Zurück. ') + HELP().map(([, a, b]) => a + '. ' + b).join('. '));
 };
+// Shop-Raster: so viele Spalten, wie in die Breite passen. Reicht die Höhe nicht, werden die Zeilen flacher und die Überschrift entfällt.
+const shopLayout = () => {
+  const cols = W >= 394 ? 4 : W >= 296 ? 3 : 2, rows = Math.ceil((SHOP.length + 1) / cols), fits = (bh, gap, head) => rows * bh + (rows - 1) * gap + head <= H - 4;
+  const [bh, gap, head] = fits(24, 4, 38) ? [24, 4, 38] : fits(20, 2, 38) ? [20, 2, 38] : [20, 2, 14];
+  const grid = rows * bh + (rows - 1) * gap;
+  return { cols, bh, gap, head, top: Math.max(head, Math.round((H - grid + head) / 2) - 2) };
+};
+const placeShop = () => { const L = shopLayout(), s = el('shop').style; for (const k of ['cols', 'bh', 'gap', 'top']) s.setProperty('--' + k, L[k]); };
 const renderShop = () => {
+  placeShop();
   for (const item of SHOP) {
-    const b = el('buy-' + item.id), lv = level(S, item), full = lv >= item.max, cost = price(S, item), poor = !full && S.coins < cost;
-    label(b, [[item.name, full ? 'VOLL' : lv + '/' + item.max, full ? '#ffd257' : '#ffffff'], [item.short, full ? '' : cost + ' T', poor ? '#f3aaa2' : '#ffffff']]);
+    const b = el('buy-' + item.id), lv = level(S, item), max = maxLevel(item), full = lv >= max, cost = price(S, item), poor = !full && S.coins < cost, once = item.id === 'patrol';
+    label(b, [[item.name, once ? (full ? 'GEBUCHT' : '') : full ? 'VOLL' : lv + '/' + max, full ? '#ffd257' : '#ffffff'], [item.short, full ? '' : cost + ' T', poor ? '#f3aaa2' : '#ffffff']]);
     b.classList.toggle('dim', poor);
-    b.setAttribute('aria-label', `${item.name}, ${item.short}, Stufe ${lv} von ${item.max}, ${full ? 'voll ausgebaut' : `kostet ${cost} Taler${poor ? ', zu teuer' : ''}`}`);
+    b.setAttribute('aria-label', `${item.care ? 'Vorbeugen' : 'Soforthilfe'}: ${item.name}, ${item.short}, ${once ? (full ? 'für die nächste Welle gebucht' : `kostet ${cost} Taler${poor ? ', zu teuer' : ''}, jede Buchung kostet mehr`) : `Stufe ${lv} von ${max}, ${full ? 'voll ausgebaut' : `kostet ${cost} Taler${poor ? ', zu teuer' : ''}`}`}`);
   }
 };
+// Figur wählen: Der Knopf zeigt die Figur, ihren Namen und ihre Stärke. Jeder Tipp wechselt zur nächsten.
+const renderHero = () => {
+  const h = HEROES[ui.hero], b = el('hero'), c = b.firstElementChild, w = 186, g = c.getContext('2d');
+  c.width = w; c.height = 20; c.style.width = `calc(var(--k) * ${w}px)`;
+  g.drawImage(heroes[ui.hero].down[0], 3, 2);
+  text(g, 'FIGUR: ' + h.name, 22, 3, '#ffffff'); text(g, 'WECHSELN', w - 3, 3, '#b9b4d6', 1, 1); text(g, h.perk, 22, 13, '#ffe38a');
+  b.setAttribute('aria-label', `Figur wechseln. Jetzt: ${h.name}. ${h.perk}`);
+};
+const nextHero = () => { ui.hero = save.hero = HERO_IDS[(HERO_IDS.indexOf(ui.hero) + 1) % HERO_IDS.length]; persist(); renderHero(); announce(`${HEROES[ui.hero].name}. ${HEROES[ui.hero].perk}`); };
 const announce = s => { el('live').textContent = s; };
 // Heft: alle Faktenkarten als lesbarer Text mit Quelle, Grenze der Zahl und Spielmodell. Gefundene Karten bleiben auf dem Gerät.
 const cardCount = () => CARD_IDS.filter(id => save.cards[id]).length;
@@ -1035,16 +1166,16 @@ const showMenus = () => {
   if (open === shown) return;
   shown = open;
   document.documentElement.classList.toggle('idle', !playing);
-  el('coffee').hidden = !COFFEE || open !== 'menu';
+  el('coffee').hidden = !COFFEE || open !== 'menu' || H < 198; // auf sehr flachen Fenstern bleibt der Link im Heft
   if (open === 'maps') renderMaps();
-  if (open === 'menu') { label(el('heft-menu'), [['HEFT ' + cardCount() + '/' + CARD_IDS.length]]); el('heft-menu').setAttribute('aria-label', `Heft mit Fakten und Quellen, ${cardCount()} von ${CARD_IDS.length} Karten gefunden`); }
+  if (open === 'menu') { renderHero(); label(el('heft-menu'), [['HEFT ' + cardCount() + '/' + CARD_IDS.length]]); el('heft-menu').setAttribute('aria-label', `Heft mit Fakten und Quellen, ${cardCount()} von ${CARD_IDS.length} Karten gefunden`); }
   if (open === 'cardmenu') announce(`Neue Karte im Heft: ${FACTS[ui.card].fact}`);
   if (open === 'shop') { ui.note = ''; renderShop(); }
   if (open === 'over') { ui.note = ''; renderOver(); }
   if (open === 'helpmenu') renderHelp();
   if (open === 'boardmenu') renderBoard();
   for (const id of MENUS) el(id).hidden = id !== open;
-  const affordable = SHOP.find(item => level(S, item) < item.max && S.coins >= price(S, item));
+  const affordable = SHOP.find(item => level(S, item) < maxLevel(item) && S.coins >= price(S, item));
   const first = { menu: ui.last ? 'endless' : 'night', maps: 'map-' + ui.map, shop: affordable ? 'buy-' + affordable.id : 'next', over: 'again', pausemenu: 'resume', helpmenu: 'go', boardmenu: 'close', cardmenu: 'cardnext', heft: 'heftclose' }[open];
   if (first) el(first).focus({ preventScroll: true });
 };
@@ -1054,7 +1185,7 @@ const enter = () => { paused = false; release(); showMenus(); canvas.focus({ pre
 const play = (id, endless, seed = Date.now() >>> 0) => {
   if (!save.seen) { ui.help = { id, endless }; showMenus(); return; } // vor der ersten Runde kommt die Einführung
   sound.unlock(); useMap(id); ui.map = save.last = id; ui.last = endless; ui.sent = false; ui.card = null; ui.run++; persist();
-  S = newGame('play', seed, endless, ui.event); enter();
+  S = newGame('play', seed, endless, ui.event, ui.hero); enter();
 };
 const preview = id => { if (S.mode !== 'title' || M.id === id) return; useMap(id); ui.map = id; S = newGame('title', 7, false, ui.event); }; // Karte hinter dem Menü zeigen
 const closeHelp = () => {
@@ -1115,7 +1246,7 @@ const onTap = (id, run) => {
 };
 onTap('night', () => { ui.mode = false; showMenus(); }); onTap('endless', () => { ui.mode = true; showMenus(); });
 onTap('back', () => { ui.last = ui.mode; ui.mode = null; showMenus(); });
-onTap('event', nextEvent);
+onTap('event', nextEvent); onTap('hero', nextHero);
 onTap('help', () => { ui.help = true; showMenus(); }); onTap('go', closeHelp);
 onTap('board', () => loadBoard(!!ui.last)); onTap('swap', () => loadBoard(!ui.board.endless)); onTap('close', () => { ui.board = null; showMenus(); });
 onTap('send', sendScore);
@@ -1225,7 +1356,7 @@ function resize() {
   else { h = large ? 232 : 200; w = Math.round(Math.max(240, Math.min(460, h * ratio))); }
   const k = Math.min(box.width / w, box.height / h);
   if (w !== canvas.width || h !== canvas.height) { W = canvas.width = night.width = w; H = canvas.height = night.height = h; }
-  canvas.style.width = w * k + 'px'; canvas.style.height = h * k + 'px';
+  canvas.style.width = w * k + 'px'; canvas.style.height = h * k + 'px'; placeShop();
   el('stage').style.setProperty('--k', k);
   screen2d.imageSmoothingEnabled = false;
 }
@@ -1236,22 +1367,22 @@ setTouch(matchMedia('(pointer:coarse)').matches || (/Mac/.test(navigator.platfor
 // Tipps für Neue: jeder genau einmal je Gerät, und nur wenn gerade keine andere Meldung steht
 const TIPS = [
   ['start', S => S.time > 150 && S.time < 900 && !S.talked, ['LEUCHTE EINE GRUPPE AN, BIS SIE ZUHÖRT', 'DER GELBE PFEIL ZEIGT DEN WEG']],
-  ['wind', S => S.gust && S.gust.in <= 0, ['FRITZ BEFIEHLT: WIND, HALT!', 'DER WIND HÖRT NICHT ZU']],
-  ['bin', S => S.bins.some(b => b.fill >= BIN_CAP), ['EIN PAPIERKORB IST VOLL', 'KURZ DANEBEN STEHEN LEERT IHN']],
+  ['wind', S => S.gust && S.gust.in <= 0, S => [HEROES[S.hero].wind, 'DER WIND HÖRT NICHT ZU']],
+  ['bin', S => S.bins.some(b => b.fill >= stats(S).binCap), ['EIN PAPIERKORB IST VOLL', 'KURZ DANEBEN STEHEN LEERT IHN']],
   ['tag', S => S.litter.some(l => l.kind === 'tag'), ['GRAFFITI AN EINER HAUSWAND!', 'BLEIB KURZ DAVOR STEHEN']],
   ['empty', S => S.p.empty, ['AKKU LEER', 'LAMPE AUS, DANN LÄDT ER NACH']],
   ['full', S => load(S) > LIMIT * 0.6, ['DER MÜLLBALKEN WIRD VOLL!', 'SAMMLE EIN ODER RUF DIE STREIFE']],
 ];
 function tips() {
   if (S.mode !== 'play' || paused || S.toastT > 0) return;
-  for (const [id, when, lines] of TIPS) if (!save.tips[id] && when(S)) { save.tips[id] = 1; persist(); say(S, lines, 280); return; }
+  for (const [id, when, lines] of TIPS) if (!save.tips[id] && when(S)) { save.tips[id] = 1; persist(); say(S, typeof lines === 'function' ? lines(S) : lines, 280); return; }
 }
 
 const fx = (name, arg) => {
   sound.fx(name);
   if (name === 'win' || name === 'lose') { // Ergebnis merken: Wer dieselbe Nacht noch einmal spielt, sieht beide Verläufe nebeneinander
     saveRecord();
-    const done = { key: [M.id, S.endless, S.event, S.seed0].join(), points: points(S), wave: S.wave, peak: S.peak, care: S.up.street + S.up.club + S.up.wall };
+    const done = { key: [M.id, S.endless, S.event, S.seed0].join(), points: points(S), wave: S.wave, peak: S.peak, care: careCount(S) };
     ui.prev = ui.done && ui.done.key === done.key ? ui.done : null; ui.done = done;
   }
   if (name === 'find' && !save.maps[M.id].found.includes(arg)) { save.maps[M.id].found.push(arg); persist(); } // Entdeckungen bleiben
@@ -1278,7 +1409,7 @@ function frame(now) {
   if (S.calls !== calls) { calls = S.calls; el('calls').textContent = calls; el('call').classList.toggle('none', !calls); el('call').setAttribute('aria-label', `Streife rufen, noch ${calls} Funkgeräte`); }
   const line = S.mode === 'play' && S.toastT > 0 ? S.toast.join('. ') : '';
   if (line !== spoken) { spoken = line; if (line) announce(line); } // Meldungen auch für Screenreader
-  sound.music(S.mode === 'play' && !paused);
+  sound.music((S.mode === 'play' || S.mode === 'shop') && !paused, (S.seed0 + S.wave) % TRACKS.length);
   draw();
 }
 requestAnimationFrame(frame);
