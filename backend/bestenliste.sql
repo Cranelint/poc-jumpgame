@@ -25,8 +25,8 @@ declare
   v_rank bigint;
   v_total bigint;
 begin
-  -- mehr als 1000 Punkte je Welle schafft niemand, und „Eine Nacht“ hat nur fünf Wellen
-  if p_points > 200 + 1000 * p_wave or (p_mode = 'night' and p_wave > 5) then
+  -- mehr als 1000 Punkte je Welle schafft niemand, und „Eine Nacht“ hat nur sieben Wellen
+  if p_points > 200 + 1000 * p_wave or (p_mode = 'night' and p_wave > 7) then
     raise exception 'Ergebnis nicht plausibel' using errcode = '22023';
   end if;
   if v_name ~ '(NAZI|HITLER|HEIL|FICK|FUCK|HURE|NUTTE|ARSCH|FOTZE|PENIS|NIGG|KANAK|WICHS|SCHWUCHT)' then
