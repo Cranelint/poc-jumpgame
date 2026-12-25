@@ -1,6 +1,6 @@
 'use strict';
 /* Potsdam bei Nacht, Teil 2 von 3: die sechs Karten. Maße in Kacheln zu 16 px, Norden ist oben.
-   Jede Karte: Gebiete, Wege, Gebäude, Gang-Reviere (spots), Entdeckungen (finds) und Flutlicht (lights). */
+   Jede Karte: Gebiete, Wege, Gebäude, Treffpunkte der Gruppen (spots), Entdeckungen (finds) und Flutlicht (lights). */
 const T = 16, CELL = 8;
 const inside = (list, x, y) => list.some(([a, b, c, d]) => x >= a && x < c && y >= b && y < d);
 
@@ -88,7 +88,7 @@ function finish(m) {
   for (const [x, y] of m.lamps) m.scenery.push([lampPost, Math.round(x - 4), Math.round(y), false]);
   for (const l of m.lights) m.scenery.push([switchBox, Math.round(l.x * T - 4), Math.round(l.y * T - 6), false]);
   m.scenery.sort((a, b) => a[2] - b[2]);
-  // Alle Zellen, die man vom Start aus zu Fuß erreicht: für Polizei, Funkgeräte und neue Gangs
+  // Alle Zellen, die man vom Start aus zu Fuß erreicht: für Streifen, Funkgeräte und neue Gruppen
   const first = Math.floor((m.start[1] * T - 2) / CELL) * m.gw + Math.floor(m.start[0] * T / CELL);
   m.reach = new Uint8Array(m.gw * m.gh); m.cells = [first]; m.reach[first] = 1;
   for (let h = 0; h < m.cells.length; h++) for (const n of [m.cells[h] - 1, m.cells[h] + 1, m.cells[h] - m.gw, m.cells[h] + m.gw]) if (!m.solid[n] && !m.reach[n]) { m.reach[n] = 1; m.cells.push(n); }
@@ -115,10 +115,10 @@ const MAPS = {
     m.lights = [{ x: 43, y: 45.7, name: 'STRAHLER AM ALTEN MARKT', pools: [[40, 44.3, 62], [47, 44.6, 62], [53.5, 44.3, 62]] }];
     m.finds = [
       { x: 12.4, y: 9.3, name: 'SCHLOSS SANSSOUCI', text: 'DER NAME HEISST: OHNE SORGE' },
-      { x: 12.8, y: 20.4, name: 'GROSSE FONTÄNE', text: 'ZU FRITZ ZEITEN SPRUDELTE SIE NIE' },
+      { x: 12.8, y: 20.4, name: 'GROSSE FONTÄNE', text: '1842 TRIEB DAMPF DIE FONTÄNE AN' },
       { x: 23.75, y: 28.9, name: 'BRANDENBURGER TOR', text: 'ÄLTER ALS DAS TOR IN BERLIN' },
-      { x: 46.8, y: 14.5, name: 'HOLLÄNDISCHES VIERTEL', text: '134 HÄUSER AUS ROTEM BACKSTEIN' },
-      { x: 40.9, y: 42.9, name: 'NIKOLAIKIRCHE', text: 'MIT KUPPEL 77 METER HOCH' },
+      { x: 46.8, y: 14.5, name: 'HOLLÄNDISCHES VIERTEL', text: 'BIS 1742: 134 ROTE BACKSTEINHÄUSER' },
+      { x: 40.9, y: 42.9, name: 'NIKOLAIKIRCHE', text: 'INSGESAMT 77 METER HOCH' },
       { x: 51.3, y: 42.9, name: 'ALTES RATHAUS', text: 'OBEN TRÄGT ATLAS DIE WELTKUGEL' },
       { x: 31.5, y: 50, name: 'LANGE BRÜCKE', text: 'UNTER DIR FLIESST DIE HAVEL' },
     ];
@@ -156,13 +156,13 @@ const MAPS = {
     m.lamps = tiles([[21.6, 5], [26, 10.5], [21.6, 16.5], [26, 22.5], [26, 34.5], [21.6, 43], [6, 32.3], [32, 32.3], [44.5, 32.3], [30.2, 13.5], [42.3, 13.5], [20, 28.8], [12.5, 21.3]]);
     m.lights = [{ x: 19.6, y: 11.2, name: 'FLUTLICHT AM KARLI', pools: [[8, 7.5, 76], [15, 7.5, 76], [8, 11, 76], [15, 11, 76]] }];
     m.finds = [
-      { x: 36.2, y: 17.2, name: 'FRIEDRICHSKIRCHE', text: '1753 FÜR BÖHMISCHE WEBER GEBAUT' },
-      { x: 37.3, y: 8.5, name: 'WEBERHAUS', text: 'FÜNF FENSTERACHSEN FÜR ZWEI FAMILIEN' },
+      { x: 36.2, y: 17.2, name: 'FRIEDRICHSKIRCHE', text: '1753 FÜR BÖHMISCHE SIEDLER GEBAUT' },
+      { x: 37.3, y: 8.5, name: 'WEBERHAUS', text: 'FÜNF ACHSEN FÜR ZWEI FAMILIEN' },
       { x: 15, y: 6.5, name: 'KARLI', text: 'DIE FLUTLICHTMASTEN SIND KLAPPBAR' },
-      { x: 18.2, y: 39.3, name: 'RATHAUS BABELSBERG', text: '1899 GEBAUT, HEUTE EIN KULTURHAUS' },
+      { x: 18.2, y: 39.3, name: 'RATHAUS BABELSBERG', text: 'AB 1899 GEBAUT, 1900 EINGEWEIHT' },
       { x: 29.2, y: 29.2, name: 'S-BAHNHOF BABELSBERG', text: 'DIE S7 FÄHRT VON HIER NACH BERLIN' },
       { x: 36.6, y: 39.6, name: 'FILMSTUDIO', text: 'SEIT 1912 WIRD IN BABELSBERG GEDREHT' },
-      { x: 6.9, y: 37.6, name: 'THALIA', text: 'FILME GUCKEN STATT MÜLL MACHEN' },
+      { x: 6.9, y: 37.6, name: 'THALIA', text: 'DAS THALIA IST EIN KINO IN BABELSBERG' },
     ];
     m.put(stand, 6.4, 5.4, 30);
     for (const [x, y] of [[4.1, 6.4], [18, 6.4], [4.1, 13.4], [18, 13.4]]) m.put(mast, x, y, 70);
@@ -197,10 +197,10 @@ const MAPS = {
     m.lamps = tiles([[13.6, 19], [32.4, 19], [23, 23.5], [5, 27.3], [18, 27.3], [31, 27.3], [18, 11.4], [27, 11.4], [11.8, 6.5], [11.8, 16], [26.8, 31]]);
     m.lights = [{ x: 23, y: 40.4, name: 'FLUTLICHT AM PARKPLATZ', pools: [[7, 41.2, 70], [14, 41.2, 70], [21, 41.2, 60]] }];
     m.finds = [
-      { x: 23, y: 21.1, name: 'KEPLER-DENKMAL', text: 'ER BERECHNETE DIE BAHNEN DER PLANETEN' },
+      { x: 23, y: 21.1, name: 'KEPLER-WANDBILD', text: 'KEPLER: PLANETEN ZIEHEN ELLIPSEN' },
       { x: 43, y: 18.4, name: 'JAGDSCHLOSS STERN', text: '1732 FÜR DEN SOLDATENKÖNIG FERTIG' },
       { x: 43, y: 5, name: 'PARFORCEHEIDE', text: 'DIE JAGDSCHNEISEN BILDEN EINEN STERN' },
-      { x: 33, y: 30.6, name: 'BAGGERSEE', text: 'SEIN SAND TRÄGT HEUTE DEN SCHLAATZ' },
+      { x: 33, y: 30.6, name: 'BAGGERSEE', text: 'SAND VON HIER LIEGT UNTER DEM SCHLAATZ' },
       { x: 9.1, y: 39.9, name: 'STERN-CENTER', text: 'EINKAUFEN ZWISCHEN STERN UND DREWITZ' },
       { x: 5, y: 12.9, name: 'WOHNGEBIET AM STERN', text: 'GEBAUT VON 1970 BIS 1980' },
     ];
@@ -223,7 +223,7 @@ const MAPS = {
 
   schlaatz: { name: 'SCHLAATZ', sub: 'MARKTPLATZ UND NUTHEWIESEN', build() {
     const m = newMap(48, 44);
-    m.start = [21, 24.6]; m.types = [8, 9, 4, 3, 5, 1, 7];
+    m.start = [21, 24.6]; m.types = [4, 9, 3, 0, 5, 1, 7];
     m.areas = [['NUTHEWIESEN', 37, 0, 48, 44], ['MARKTPLATZ', 12, 15, 31, 27], ['MILANHORST', 0, 0, 31, 15], ['ERLENHOF', 0, 15, 12, 27], ['SCHILFHOF', 31, 0, 37, 27], ['BISAMKIEZ', 0, 27, 20, 44], ['BIBERKIEZ', 20, 27, 37, 44]];
     m.spots = [[24.6, 23], [19, 13.3], [8, 41], [27, 41], [45.2, 13], [38.2, 6], [5.4, 20.4], [35.4, 22.6]];
     m.roads = [[2, 27, 37.5, 29.5], [9, 3, 11.5, 27], [31, 3, 33.5, 27]];
@@ -233,13 +233,13 @@ const MAPS = {
     m.lamps = tiles([[13.6, 21], [29, 21], [21, 25.7], [6, 29.8], [18, 29.8], [28, 29.8], [11.8, 8], [11.8, 18], [33.8, 13.5], [33.8, 24.5], [38.2, 12], [38.2, 30], [39.6, 20.1], [20, 38.9]]);
     m.lights = [{ x: 44, y: 19.7, name: 'FLUTLICHT AM BOLZPLATZ', pools: [[45.2, 11.6, 54], [45.2, 15, 54]] }];
     m.finds = [
-      { x: 21, y: 22, name: 'AM SCHLAATZ', text: 'DER NAME IST SLAWISCH UND HEISST SUMPF' },
-      { x: 25.6, y: 19, name: 'BÜRGERHAUS', text: 'FRÜHER WAR HIER DER JUGENDCLUB ALPHA' },
+      { x: 21, y: 22, name: 'AM SCHLAATZ', text: 'DER NAME HEISST: VOM SUMPF UMGEBEN' },
+      { x: 25.6, y: 19, name: 'BÜRGERHAUS', text: 'ALS JUGENDCLUB ALPHA GEBAUT' },
       { x: 41.5, y: 21, name: 'NUTHE', text: 'SIE MÜNDET IN POTSDAM IN DIE HAVEL' },
       { x: 38.3, y: 33.2, name: 'BIBER', text: 'NACH IHM HEISST DER BIBERKIEZ' },
-      { x: 45.1, y: 30.8, name: 'MILAN', text: 'NACH IHM HEISST DER MILANHORST' },
-      { x: 5.4, y: 10.7, name: 'WÜRFELHAUS', text: 'SECHS ETAGEN UND KEIN AUFZUG' },
-      { x: 12.6, y: 28.3, name: 'STRASSENSCHILD', text: 'ERST HORST, DANN HOF, DANN KIEZ' },
+      { x: 45.1, y: 30.8, name: 'MILAN', text: 'DER MILANHORST HEISST NACH GREIFVÖGELN' },
+      { x: 5.4, y: 10.7, name: 'WÜRFELHAUS', text: 'GEBAUT MIT SECHS ETAGEN, OHNE AUFZUG' },
+      { x: 12.6, y: 28.3, name: 'STRASSENSCHILD', text: 'DREI BAUABSCHNITTE: HORST, HOF, KIEZ' },
     ];
     m.put(halle(118, 46, '#d9d4c8', '#d8473f', 'KAUFHALLE'), 14, 18.4); m.put(halle(98, 46, '#e0913f', '#27408b', 'BÜRGERHAUS'), 22.6, 18.4);
     m.put(stalls[0], 15, 23.6, 10); m.put(stalls[1], 17.6, 23.6, 10); m.put(signPost, 20.3, 21.3, 20); m.put(signPost, 11.9, 27.7, 20);
@@ -266,14 +266,14 @@ const MAPS = {
     m.lamps = tiles([[22.9, 7], [25.1, 14.5], [22.9, 21.4], [25.1, 27.5], [22.9, 34], [11.8, 8], [11.8, 24.5], [11.8, 33], [36.2, 8], [36.2, 24.5], [36.2, 33], [6, 39.8], [18, 39.8], [30, 39.8], [42, 36.3], [16, 21.4], [32, 21.4]]);
     m.lights = [{ x: 22.4, y: 25.8, name: 'STRAHLER IM KONRAD-WOLF-PARK', pools: [[24, 23, 64], [24, 27, 64], [24, 31, 64]] }];
     m.finds = [
-      { x: 24, y: 13.4, name: 'KONRAD-WOLF-PARK', text: 'FRÜHER LIEF HIER EINE BREITE HAUPTSTRASSE' },
+      { x: 24, y: 13.4, name: 'KONRAD-WOLF-PARK', text: 'FRÜHER LIEF HIER EINE HAUPTSTRASSE' },
       { x: 18.4, y: 20.3, name: 'GRÜNES KREUZ', text: 'ZWEI GRÜNE ACHSEN KREUZEN SICH IM PARK' },
       { x: 32.2, y: 18.3, name: 'OSKAR', text: 'BEGEGNUNGSZENTRUM IN DER STADTTEILSCHULE' },
-      { x: 43, y: 31.2, name: 'HAVEL-NUTHE-CENTER', text: 'HIER KAUFT GANZ DREWITZ EIN' },
+      { x: 43, y: 31.2, name: 'HAVEL-NUTHE-CENTER', text: 'EINKAUFEN AM ERNST-BUSCH-PLATZ' },
       { x: 24, y: 34.6, name: 'KONRAD WOLF', text: 'DER REGISSEUR DREHTE SOLO SUNNY' },
       { x: 12.5, y: 30.3, name: 'FILMSTRASSEN', text: 'VIELE STRASSEN HEISSEN NACH FILMLEUTEN' },
-      { x: 5.2, y: 19.3, name: 'GARTENSTADT DREWITZ', text: 'EINES DER LETZTEN PLATTENBAUGEBIETE DER DDR' },
-      { x: 24, y: 5.6, name: 'ROSENBEETE', text: 'IM GRÜNEN KREUZ BLÜHEN ROSA ROSEN' },
+      { x: 5.2, y: 19.3, name: 'GARTENSTADT DREWITZ', text: 'EINES DER LETZTEN NEUBAUGEBIETE DER DDR' },
+      { x: 24, y: 5.6, name: 'ROSENBEETE', text: 'IM SOMMER 2019 BLÜHTEN HIER ROSA ROSEN' },
     ];
     const cols = ['#c9794a', '#6f9bb8', '#7fa870', '#d8a23f', '#c97a6a', '#4fa3a0', '#b86a8a', '#d8c23f'];
     for (const [i, row] of [10, 17.5, 28, 35].entries()) m.put(plattenbau(7, 5, cols[i], i + 30), 12.6, row);
@@ -298,7 +298,7 @@ const MAPS = {
 
   waldstadt: { name: 'WALDSTADT', sub: 'ZWISCHEN KIEFERN UND BAHNHOF REHBRÜCKE', build() {
     const m = newMap(48, 44);
-    m.start = [25.2, 27]; m.types = [4, 9, 3, 8, 1, 5, 2];
+    m.start = [25.2, 27]; m.types = [4, 9, 3, 0, 1, 5, 2];
     m.areas = [['MOOSFENN', 3, 20, 13, 28], ['RAVENSBERGE', 0, 0, 14.5, 29.5], ['WALDSTADT-CENTER', 26.5, 13, 35.5, 24.2], ['BAHNHOF REHBRÜCKE', 33, 33, 48, 44], ['HEINRICH-MANN-ALLEE', 0, 29.5, 48, 33], ['AM BAHNDAMM', 0, 33, 33, 44], ['WALDSTADT', 14.5, 0, 48, 29.5]];
     m.spots = [[7.6, 10], [7.6, 17.5], [11.8, 26.2], [19, 12.2], [19, 21.9], [35, 12], [31, 21], [40, 35], [12, 31.5], [20, 36], [44.4, 21]];
     m.roads = [[2, 30, 46, 33], [24, 3, 26.5, 30]];
@@ -308,13 +308,13 @@ const MAPS = {
     m.lamps = tiles([[23.6, 7], [26.9, 13], [23.6, 22], [26.9, 28.8], [8, 33.3], [18, 33.3], [33, 33.3], [45, 33.3], [28, 24.4], [34.6, 24.4], [14.8, 14.4], [45, 38.6]]);
     m.lights = [{ x: 36, y: 36.6, name: 'FLUTLICHT AM BAHNHOF', pools: [[36.5, 35.4, 60], [41, 35.4, 60], [44.6, 36, 50]] }];
     m.finds = [
-      { x: 21, y: 11, name: 'WALDSTADT', text: 'DIE HÄUSER STEHEN MITTEN ZWISCHEN KIEFERN' },
-      { x: 31.3, y: 17.8, name: 'WALDSTADT-CENTER', text: 'DER TREFFPUNKT IM STADTTEIL' },
-      { x: 10.4, y: 23.8, name: 'MOOSFENN', text: 'EIN KLEINES MOOR UNTER NATURSCHUTZ' },
+      { x: 21, y: 11, name: 'WALDSTADT', text: 'DIE HÄUSER STEHEN ZWISCHEN KIEFERN' },
+      { x: 31.3, y: 17.8, name: 'WALDSTADT-CENTER', text: 'LÄDEN UND GASTRONOMIE AM MOOSFENN' },
+      { x: 10.4, y: 23.8, name: 'MOOSFENN', text: 'EIN MOOR, SEIT 1937 UNTER NATURSCHUTZ' },
       { x: 7.6, y: 7.3, name: 'KLEINER RAVENSBERG', text: 'MIT 114 METERN DER GIPFEL VON POTSDAM' },
-      { x: 40.6, y: 38.3, name: 'BAHNHOF REHBRÜCKE', text: 'HIER HALTEN DIE ZÜGE NACH BERLIN' },
+      { x: 40.6, y: 38.3, name: 'BAHNHOF REHBRÜCKE', text: 'HIER HÄLT DER RE7 NACH BERLIN' },
       { x: 29.6, y: 33.5, name: 'STRASSENBAHN', text: 'ENDSTATION AM BAHNHOF REHBRÜCKE' },
-      { x: 13.9, y: 18, name: 'RAVENSBERGE', text: 'DER WALD BEGINNT GLEICH HINTER DEM HAUS' },
+      { x: 13.9, y: 18, name: 'RAVENSBERGE', text: 'DER WALD GRENZT DIREKT AN DIE WALDSTADT' },
     ];
     const cols = ['#7fa870', '#c9794a', '#6f9bb8', '#d8a23f', '#4fa3a0', '#c97a6a', '#b86a8a'];
     for (const [i, row] of [10, 20, 28].entries()) m.put(plattenbau(7, 5, cols[i], i + 70), 15.6, row);

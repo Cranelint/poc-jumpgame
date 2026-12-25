@@ -8,10 +8,10 @@ const surface = (w, h, paint) => {
 };
 const noise = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.floor(n); };
 
-// Gang-Sorten: Name, Müllsorte, Kapuzenfarbe. Jede Karte wählt sechs davon aus.
+// Gruppen: Name, Müllsorte, Kapuzenfarbe. Jede Karte wählt einige davon aus. Es sind Leute, die abends draußen sind, keine Banden.
 const TYPES = [
-  ['PIZZA-GANG', 'pizza', '#d8473f'], ['VAPE-CREW', 'vape', '#c56ad8'], ['SCOOTER-BANDE', 'scooter', '#3fae7a'], ['DOSEN-CLIQUE', 'can', '#3f8fd8'], ['GRILL-TRUPP', 'grill', '#e08a3a'],
-  ['BÖLLER-BANDE', 'bang', '#d8c23f'], ['POPCORN-GANG', 'popcorn', '#e9dfc4'], ['WAGEN-BANDE', 'cart', '#7fb7c9'], ['SOFA-TRUPP', 'sofa', '#9a6fb0'],
+  ['PIZZA-RUNDE', 'pizza', '#d8473f'], ['VAPE-RUNDE', 'vape', '#c56ad8'], ['ROLLER-TRUPP', 'scooter', '#3fae7a'], ['DOSEN-CLIQUE', 'can', '#3f8fd8'], ['GRILL-TRUPP', 'grill', '#e08a3a'],
+  ['BÖLLER-RUNDE', 'bang', '#d8c23f'], ['KINO-RUNDE', 'popcorn', '#e9dfc4'], ['WAGEN-TRUPP', 'cart', '#7fb7c9'], ['UMZUGS-TRUPP', 'sofa', '#9a6fb0'],
   ['SPRAYER-CREW', 'tag', '#ff5fa2'], // sprüht Graffiti an die nächste Hauswand
 ];
 
@@ -23,7 +23,7 @@ M #...# ##.## #.#.# #...# #...#|N #..# ##.# #.## #..# #..#|O .##. #..# #..# #..#
 S .## #.. .#. ..# ##.|T ### .#. .#. .#. .#.|U #..# #..# #..# #..# .##.|V #.# #.# #.# #.# .#.|W #...# #...# #.#.# ##.## #...#|X #.# #.# .#. #.# #.#
 Y #.# #.# .#. .#. .#.|Z ### ..# .#. #.. ###
 0 .#. #.# #.# #.# .#.|1 .# ## .# .# .#|2 ##. ..# .#. #.. ###|3 ##. ..# .#. ..# ##.|4 #.# #.# ### ..# ..#|5 ### #.. ##. ..# ##.
-6 .## #.. ### #.# ###|7 ### ..# .#. .#. .#.|8 ### #.# ### #.# ###|9 ### #.# ### ..# ##.|: . # . # .|. . . . . #|, .. .. .. .# #.|! # # # . #|? ##. ..# .#. ... .#.|- ... ... ### ... ...|/ ..# ..# .#. #.. #..|+ ... .#. ### .#. ...`
+6 .## #.. ### #.# ###|7 ### ..# .#. .#. .#.|8 ### #.# ### #.# ###|9 ### #.# ### ..# ##.|: . # . # .|. . . . . #|, .. .. .. .# #.|! # # # . #|? ##. ..# .#. ... .#.|- ... ... ### ... ...|/ ..# ..# .#. #.. #..|+ ... .#. ### .#. ...|% #.# ..# .#. #.. #.#`
   .trim().split(/[|\n]/).map(g => { const [ch, ...rows] = g.split(' '); return [ch, rows]; }));
 const textWidth = (s, k) => [...s.normalize('NFD')].reduce((n, ch) => n + (ch === '\u0308' ? 0 : FONT[ch] ? FONT[ch][0].length + 1 : 3), -1) * k;
 function text(g, s, x, y, col, k = 1, align = 0) {
@@ -294,7 +294,11 @@ const jagdschloss = surface(68, 82, px => { // holländisches Backsteinhaus mit 
   for (const x of [6, 18, 43, 55]) { px(x - 1, 51, 9, 20, w); px(x, 52, 7, 18, x % 4 ? GLASS : GLOW); px(x + 3, 52, 1, 18, w); px(x, 60, 7, 1, w); }
   px(28, 54, 12, 28, w); px(30, 57, 8, 25, '#2f6b57'); px(30, 54, 8, 3, GLOW);
 });
-const kepler = surface(16, 40, px => { px(1, 28, 14, 12, '#cfc4ad'); px(0, 26, 16, 3, '#ecdcbc'); px(5, 9, 6, 17, '#6f8f7a'); px(5, 9, 2, 17, '#8fb09a'); px(6, 4, 4, 5, '#6f8f7a'); px(11, 12, 3, 2, '#6f8f7a'); px(12, 8, 4, 4, '#ffd257'); });
+const kepler = surface(26, 40, px => { // Wandbild mit Sonne und Ellipsenbahn. Ein eigenes Denkmal ist nicht belegt.
+  px(3, 26, 2, 14, '#8d8797'); px(21, 26, 2, 14, '#8d8797'); px(0, 2, 26, 26, INK); px(1, 3, 24, 24, '#1d2c5e');
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; px(Math.round(12 + Math.cos(a) * 10), Math.round(15 + Math.sin(a) * 6), 1, 1, '#9fe8ff'); }
+  px(8, 13, 4, 4, '#ffd257'); px(9, 12, 2, 6, '#ffd257'); px(7, 14, 6, 2, '#ffd257'); px(21, 13, 3, 3, '#e08a3a'); px(4, 5, 1, 1, '#ffffff'); px(19, 6, 1, 1, '#ffffff'); px(15, 23, 1, 1, '#ffffff');
+});
 const stall = v => surface(30, 26, px => {
   for (let x = 0; x < 30; x += 6) { px(x, 2, 3, 7, ['#d8473f', '#3f8fd8'][v]); px(x + 3, 2, 3, 7, '#f8f4e6'); }
   px(0, 0, 30, 2, INK); px(1, 9, 2, 17, '#5a3c4a'); px(27, 9, 2, 17, '#5a3c4a'); px(2, 16, 26, 8, '#a9752f'); px(2, 16, 26, 2, '#c99a5a');
@@ -345,3 +349,32 @@ const TAGS = [['#ff5fa2', '#ffe14d'], ['#4de1ff', '#ff5fa2'], ['#9dff4d', '#4de1
   }
   px(1, 9, 12, 1, second); px(2 + v * 4, 7, 2, 2, second);
 }));
+
+// ---------- Fassung 2: Papierkörbe, Helfende, Clubwagen, freie Wand ----------
+const BIN_PAL = { a: '#e08a3a', e: '#a85a1c' };
+const binImg = [ // leer, halb voll, quillt über: die Form ändert sich, nicht nur die Farbe
+  sprite(['........', '........', 'kkkkkkkk', '.aeaaea.', '.aeaaea.', '.aeaaea.', '.aaaaaa.', '..kkkk..'], BIN_PAL),
+  sprite(['........', '..wc.w..', 'kkkkkkkk', '.aeaaea.', '.aeaaea.', '.aeaaea.', '.aaaaaa.', '..kkkk..'], BIN_PAL),
+  sprite(['.w.cw.w.', 'wwcwwcww', 'kkkkkkkk', '.aeaaea.', '.aeaaea.', '.aeaaea.', '.aaaaaa.', 'w.kkkk.c'], BIN_PAL),
+];
+Object.assign(LITTER, { paper: sprite(['wwww.', 'wqqww', 'wwwww', '.wqqw']) });
+const bucket = sprite(['q...q', 'lllll', 'lllll', '.lll.']);
+const bookIcon = sprite(['gg.gg', 'gwgwg', 'gwgwg', 'gwgwg', 'ggggg']);
+// Streetwork (Mütze, Umhängetasche) und Nachbarschaft (Schürze): gleiche Figur wie alle, erkennbar an der Form
+const person = (col, hat, bag) => {
+  const pal = { h: col, i: shade(col, 0.68), s: '#c99a7a', t: hat, u: bag };
+  return {
+    front: poses(['..tttttt..', '.tttttttt.', '.hhiiiihh.', '.hiksskih.', '.hisssshh.', '..hiiiih..', '.hhhhhhuh.', 'hhhhiiuhhh', 'hihhiuuhih', 's.hiiuuh.s'], KID_LEGS, pal),
+    back: poses(['..tttttt..', '.tttttttt.', '.hhhhhhhh.', '.hhhhhhhh.', '.hhhhhhhh.', '..iiiiii..', '.huhhhhhh.', 'hhhuhhhhhh', 'hihuuhhhih', 's.huuiih.s'], KID_LEGS, pal),
+  };
+};
+const worker = person('#2fb5a0', '#ffd257', '#f8f4e6'), neighbour = person('#8fb07a', '#e9dfc4', '#e9dfc4');
+const clubImg = surface(58, 38, (px, g) => { // Clubwagen: Licht an, Tür offen
+  px(0, 8, 58, 26, INK); px(1, 9, 56, 24, '#6b4f8f'); px(1, 9, 56, 3, '#8a6bb0'); px(0, 5, 58, 4, '#3a3550');
+  for (const x of [5, 19, 44]) { px(x, 14, 10, 9, INK); px(x + 1, 15, 8, 7, GLOW); }
+  px(32, 14, 9, 19, INK); px(33, 15, 7, 18, '#ffe9a8'); px(6, 34, 6, 4, INK); px(46, 34, 6, 4, INK);
+  text(g, 'CLUB', 29, 0, '#ffd257', 1, 0.5);
+});
+const wallImg = surface(46, 34, px => { // freie Wand: heller Putz mit Rahmen, darauf bleiben die Bilder
+  px(2, 24, 3, 10, '#8d8797'); px(41, 24, 3, 10, '#8d8797'); px(0, 0, 46, 26, INK); px(1, 1, 44, 24, '#ecdcbc'); px(1, 1, 44, 1, '#9dff4d'); px(1, 24, 44, 1, '#9dff4d'); px(1, 1, 1, 24, '#9dff4d'); px(44, 1, 1, 24, '#9dff4d');
+});
