@@ -158,6 +158,7 @@ Reines HTML, CSS und JavaScript mit Canvas. Das Spiel hat keine Abhängigkeiten 
 | `sw.js`, `manifest.webmanifest` | Offline-Kopie und Installation als App |
 | `backend/bestenliste.sql` | Tabelle und Funktionen der Bestenliste |
 | `tests/` | Testspieler und Rundgang durch alle Menüs |
+| `melde-repo/` | Vorlage für das öffentliche Repository `Birkenbyte/potsdam-bei-nacht`: Texte und Formulare für Meldungen. Wird nicht ausgeliefert |
 | `_headers`, `wrangler.jsonc`, `bauen.sh`, `veroeffentlichen.sh` | Kopfzeilen und manuelle Veröffentlichung über Cloudflare, siehe `HOSTING.md` |
 
 Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.

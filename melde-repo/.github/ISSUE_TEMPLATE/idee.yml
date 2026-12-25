@@ -1,0 +1,31 @@
+name: Idee einreichen
+description: Ein Vorschlag für das Spiel, zum Beispiel ein Ort, ein Ereignis oder eine Mechanik.
+title: "Idee: "
+labels: ["idee"]
+body:
+  - type: markdown
+    attributes:
+      value: Ideen werden gelesen, eine Umsetzung ist nicht zugesagt. Bitte keine privaten Adressen, Schlaforte oder echten Vorfälle als Schauplatz vorschlagen.
+  - type: textarea
+    id: idee
+    attributes:
+      label: Was schlägst du vor?
+    validations:
+      required: true
+  - type: textarea
+    id: spiel
+    attributes:
+      label: Was würde man im Spiel tun?
+      description: Eine Handlung mit Laufen, Leuchten oder Kaufen hilft mehr als ein Thema.
+  - type: input
+    id: quelle
+    attributes:
+      label: Quelle, falls es um einen echten Ort oder eine Zahl geht
+      placeholder: https://
+  - type: checkboxes
+    id: rechte
+    attributes:
+      label: Verwendung
+      options:
+        - label: Die Idee darf ohne Gegenleistung im Spiel verwendet werden.
+          required: true

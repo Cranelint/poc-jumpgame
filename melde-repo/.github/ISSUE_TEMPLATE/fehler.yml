@@ -1,0 +1,47 @@
+name: Fehler melden
+description: Etwas im Spiel funktioniert nicht oder sieht falsch aus.
+title: "Fehler: "
+labels: ["fehler"]
+body:
+  - type: markdown
+    attributes:
+      value: Bitte keine persönlichen Daten und keine Fotos, auf denen Menschen zu erkennen sind.
+  - type: textarea
+    id: was
+    attributes:
+      label: Was ist passiert?
+      description: Was hast du getan, was hast du erwartet, was kam stattdessen?
+    validations:
+      required: true
+  - type: dropdown
+    id: ort
+    attributes:
+      label: Wo im Spiel?
+      options:
+        - Hauptmenü oder Kartenwahl
+        - Während der Nacht
+        - Shop nach der Welle
+        - Faktenkarte oder Heft
+        - Endbild oder „Dieselbe Nacht“
+        - Bestenliste
+        - Quellenseite oder Projektseite
+        - Installation als App oder Offline-Betrieb
+    validations:
+      required: true
+  - type: input
+    id: karte
+    attributes:
+      label: Karte und Modus
+      placeholder: zum Beispiel Stern, Eine Nacht, Welle 3
+  - type: input
+    id: geraet
+    attributes:
+      label: Gerät und Browser
+      placeholder: zum Beispiel iPad, Safari, als App vom Home-Bildschirm
+    validations:
+      required: true
+  - type: textarea
+    id: bild
+    attributes:
+      label: Bildschirmfoto
+      description: Optional. Nur vom Spiel selbst.

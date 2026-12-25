@@ -1,0 +1,40 @@
+name: Fakt korrigieren
+description: Eine Zahl, ein Ortstext oder eine Quelle im Spiel stimmt nicht oder ist veraltet.
+title: "Fakt: "
+labels: ["fakt"]
+body:
+  - type: markdown
+    attributes:
+      value: Geändert wird nur, was eine öffentlich abrufbare Quelle belegt. Bitte keine persönlichen Daten und keine Schilderungen, an denen sich einzelne Menschen erkennen lassen.
+  - type: input
+    id: stelle
+    attributes:
+      label: Welche Karte oder Entdeckung?
+      placeholder: zum Beispiel Faktenkarte „402 Tonnen“ oder Entdeckung „Am Schlaatz“
+    validations:
+      required: true
+  - type: textarea
+    id: fehler
+    attributes:
+      label: Was stimmt nicht?
+    validations:
+      required: true
+  - type: textarea
+    id: richtig
+    attributes:
+      label: Wie wäre es richtig?
+    validations:
+      required: true
+  - type: input
+    id: quelle
+    attributes:
+      label: Quelle
+      description: Adresse einer öffentlich abrufbaren Quelle, am besten von der Stelle, die die Zahl selbst erhebt.
+      placeholder: https://
+    validations:
+      required: true
+  - type: input
+    id: stand
+    attributes:
+      label: Stand der Quelle
+      placeholder: zum Beispiel Jahresbericht 2025, veröffentlicht im März 2026
