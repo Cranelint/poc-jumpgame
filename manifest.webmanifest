@@ -1,7 +1,7 @@
 {
   "name": "Potsdam bei Nacht",
   "short_name": "Potsdam Nacht",
-  "description": "Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz hält nachts Potsdam sauber.",
+  "description": "Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz macht Nachtschicht in Potsdam.",
   "lang": "de",
   "start_url": "./",
   "scope": "./",

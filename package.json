@@ -1,0 +1,13 @@
+{
+  "name": "potsdam-bei-nacht",
+  "private": true,
+  "description": "Nur Werkzeuge für Tests und die manuelle Veröffentlichung. Das Spiel selbst hat keine Paketabhängigkeiten.",
+  "engines": { "node": ">=22.19.0" },
+  "scripts": {
+    "test": "node tests/bot.js && node tests/smoke.js"
+  },
+  "devDependencies": {
+    "playwright": "1.63.0",
+    "wrangler": "4.176.0"
+  }
+}

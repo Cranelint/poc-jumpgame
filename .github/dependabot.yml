@@ -1,0 +1,8 @@
+# Nur Werkzeuge (Wrangler, Playwright). Das Spiel selbst hat keine Paketabhängigkeiten.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3

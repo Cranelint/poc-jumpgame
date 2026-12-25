@@ -1,0 +1,10 @@
+.DS_Store
+.env*
+.local/
+dist/
+node_modules/
+.wrangler/
+*.key
+*.pem
+*.log
+*.zip

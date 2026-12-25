@@ -117,7 +117,7 @@ Auf dem iPad oder iPhone über „Teilen“ und „Zum Home-Bildschirm“ wird d
 
 ## Technik
 
-Reines HTML, CSS und JavaScript mit Canvas. Kein Build, keine Abhängigkeiten, kein Tracking. Der einzige externe Aufruf ist die Bestenliste, und nur wenn man sie öffnet oder sich einträgt. Rekorde, Entdeckungen, gefundene Karten und Toneinstellung bleiben im `localStorage` des Browsers. Alle Grafiken entstehen im Code. Die Musik ist das „Königliche Thema“, das Friedrich II. Bach 1747 in Potsdam vorgab.
+Reines HTML, CSS und JavaScript mit Canvas. Das Spiel hat keine Abhängigkeiten und kein Tracking, `package.json` nennt nur die Werkzeuge für Tests und Veröffentlichung. Der einzige externe Aufruf ist die Bestenliste, und nur wenn man sie öffnet oder sich einträgt. Rekorde, Entdeckungen, gefundene Karten und Toneinstellung bleiben im `localStorage` des Browsers. Alle Grafiken entstehen im Code. Die Musik ist das „Königliche Thema“, das Friedrich II. Bach 1747 in Potsdam vorgab.
 
 | Datei | Inhalt |
 |---|---|
@@ -125,19 +125,21 @@ Reines HTML, CSS und JavaScript mit Canvas. Kein Build, keine Abhängigkeiten, k
 | `maps.js` | die sechs Karten als Daten: Gebiete, Wege, Gebäude, Treffpunkte, Entdeckungen, Flutlicht |
 | `facts.js` | die elf Faktenkarten: zwei Zeilen fürs Spiel, Zahl, Grenze, Spielmodell, Quelle |
 | `game.js` | Regeln, Nachtplan, Spiellogik, Ton, Bild, Menüs, Heft, Bestenliste und Eingabe |
-| `quellen.html`, `ueber.html` | Quellen zu Karten und Entdeckungen, Angaben zum Projekt |
+| `spiel.css`, `seiten.css` | Aussehen der Spielseite und der Textseiten |
+| `quellen.html`, `ueber.html`, `404.html` | Quellen zu Karten und Entdeckungen, Angaben zum Projekt, Fehlerseite |
 | `sw.js`, `manifest.webmanifest` | Offline-Kopie und Installation als App |
 | `backend/bestenliste.sql` | Tabelle und Funktionen der Bestenliste |
 | `tests/` | Testspieler und Rundgang durch alle Menüs |
+| `_headers`, `wrangler.jsonc`, `bauen.sh`, `veroeffentlichen.sh` | Kopfzeilen und manuelle Veröffentlichung über Cloudflare, siehe `HOSTING.md` |
 
 Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen.
 
 ## Tests
 
-Beide Tests brauchen Node und Playwright mit Chromium.
+Beide Tests brauchen Node und Playwright mit Chromium (`npm ci`, dann einmalig `npx playwright install chromium`).
 
 - `node tests/bot.js` lässt Testspieler mit fünf Kaufstilen 90 Nächte auf allen sechs Karten spielen, dazu Endlosrunden. Geprüft wird unter anderem: Derselbe Startwert ergibt denselben Nachtplan, „Eine Nacht“ dauert 375 Sekunden, wer nichts tut, verliert, und sowohl reine Soforthilfe als auch reines Vorbeugen gewinnen „Eine Nacht“. Mit `--table` kommt die Tabelle je Karte dazu.
-- `node tests/smoke.js` klickt auf iPad hoch und quer, iPhone und am Rechner durch Menüs, Einführung, Spiel, Faktenkarte, Heft, Shop, Pause, Endbild, „Dieselbe Nacht“, Quellen- und Projektseite und prüft, dass die Konsole leer bleibt. Mit `SHOTS=<Ordner>` legt er Bildschirmfotos ab. Mit `BASE=<Adresse>` prüft er eine veröffentlichte Fassung statt der lokalen Dateien.
+- `node tests/smoke.js` klickt auf iPad hoch und quer, iPhone und am Rechner durch Menüs, Einführung, Spiel, Faktenkarte, Heft, Shop, Pause, Endbild, „Dieselbe Nacht“, Quellen- und Projektseite und prüft, dass die Konsole leer bleibt. Danach lädt er Spiel und Textseiten ohne Netz. Der Testserver sendet die Kopfzeilen aus `_headers`, also auch die Content-Security-Policy. Mit `SHOTS=<Ordner>` legt er Bildschirmfotos ab. Mit `BASE=<Adresse>` prüft er eine veröffentlichte Fassung statt der lokalen Dateien.
 
 Stand der Abstimmung im Endlosmodus, im Schnitt über sechs Karten: Nur Soforthilfe hält bis Welle 13, nur Vorbeugen bis Welle 10, beides gemischt bis Welle 22, ohne Käufe bis Welle 7.
 
@@ -146,4 +148,5 @@ Stand der Abstimmung im Endlosmodus, im Schnitt über sechs Karten: Nur Soforthi
 - Eine neue Karte ist ein weiterer Eintrag in `MAPS` in `maps.js`. Jeder Satz an einer Entdeckung braucht einen Beleg auf `quellen.html`.
 - Eine neue Faktenkarte ist ein Eintrag in `facts.js` mit Quelle und Grenze, dazu ein Auslöser `card(S, '<id>')` in `game.js`. Spieltexte stehen in Großbuchstaben, ohne ß, höchstens 40 Zeichen je Zeile.
 - Schwierigkeit und Preise stehen am Anfang von `game.js`. Dort steht auch `COFFEE`: Trägt man einen Unterstützerlink ein, erscheint er im Hauptmenü.
-- Nach jeder Änderung an Dateien, die offline liegen sollen, `CACHE` in `sw.js` und die Nummer hinter `?v=` in `index.html` hochzählen.
+- Nach jeder Änderung an Dateien, die offline liegen sollen, `CACHE` in `sw.js` und die Nummer hinter `?v=` in den HTML-Dateien hochzählen.
+- Keine Stile oder Skripte direkt im HTML, sonst sperrt sie die Content-Security-Policy. Eine neue Datei gehört in `FILES` in `sw.js` und in `bauen.sh`.

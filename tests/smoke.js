@@ -62,14 +62,33 @@ async function tour(browser, url, name, options) {
   await context.close();
 }
 
+// Ohne Netz: Der Service Worker hält Spiel, Quellen- und Projektseite bereit. Angemeldet wird er hier von Hand,
+// weil das Spiel ihn nur über https anmeldet und der Testserver http spricht.
+async function offline(browser, url) {
+  const context = await browser.newContext(), page = await context.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(url); await page.waitForFunction('typeof S === "object" && S.mode === "title"');
+  await page.evaluate(async () => { await navigator.serviceWorker.register('sw.js'); await navigator.serviceWorker.ready; });
+  await page.waitForFunction(() => navigator.serviceWorker.controller); await context.setOffline(true);
+  await page.reload(); await page.waitForFunction('typeof S === "object" && S.mode === "title"');
+  check(await page.evaluate(() => getComputedStyle(document.body).backgroundColor !== 'rgba(0, 0, 0, 0)' && FACTS && MAPS && true), 'ohne Netz: Spiel lädt samt Aussehen, Karten und Faktenkarten');
+  for (const name of ['quellen.html', 'ueber.html']) {
+    await page.goto(url + name);
+    check((await page.locator('h1').innerText()).length > 0 && await page.evaluate(() => getComputedStyle(document.querySelector('h1')).color === 'rgb(255, 210, 87)'), 'ohne Netz: ' + name + ' lädt samt Aussehen');
+  }
+  check(!errors.length, 'ohne Netz: keine Fehler' + (errors.length ? ' (' + errors.join('; ') + ')' : ''));
+  await context.close();
+}
+
 (async () => {
   const base = process.env.BASE, proxy = process.env.HTTPS_PROXY || process.env.https_proxy;
   const site = base ? { url: base.replace(/\/?$/, '/'), close() {} } : await serve();
-  const browser = await chromium.launch(base && proxy ? { proxy: { server: proxy } } : {});
+  const browser = await chromium.launch(base && proxy ? { proxy: { server: proxy, bypass: '127.0.0.1,localhost' } } : {});
   await tour(browser, site.url, 'ipad', devices['iPad (gen 7)']);
   await tour(browser, site.url, 'ipad-quer', devices['iPad (gen 7) landscape']);
   await tour(browser, site.url, 'iphone', devices['iPhone 13']);
   await tour(browser, site.url, 'rechner', { viewport: { width: 1280, height: 800 } });
+  await offline(browser, site.url);
   await browser.close(); site.close();
   if (fails.length) { console.log('\n' + fails.length + ' Prüfung(en) nicht bestanden'); process.exit(1); }
   console.log('\nAlle Prüfungen bestanden');

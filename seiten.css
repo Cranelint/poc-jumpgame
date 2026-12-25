@@ -1,0 +1,17 @@
+/* Potsdam bei Nacht: Aussehen der Textseiten (Quellen, Über das Projekt). */
+:root{color-scheme:dark}
+body{margin:0;padding:20px 16px 48px;background:#12102a;color:#e9e6f7;font:17px/1.55 ui-monospace,Menlo,Consolas,monospace}
+main{max-width:42rem;margin:0 auto}
+h1{margin:18px 0 6px;font-size:1.6rem;color:#ffd257}
+h2{margin:34px 0 8px;padding-top:16px;border-top:2px solid #38346b;font-size:1.2rem;color:#ffd257}
+h3{margin:22px 0 4px;font-size:1.05rem;color:#ffd257}
+p{margin:0 0 10px}
+ul{margin:0;padding-left:1.2em}
+li{margin:0 0 12px}
+a{color:#9fe8ff;text-underline-offset:3px}
+a:focus-visible{outline:3px solid #ffe3a8;outline-offset:2px}
+.back{display:inline-block;padding:10px 18px;background:#d8473f;box-shadow:inset 0 -4px #9c2b35;color:#fff;font-weight:bold;text-decoration:none}
+.game{color:#ffe38a}
+.model{color:#8fe0b0}
+.src{font-size:.9rem}
+.ende{margin-top:34px}

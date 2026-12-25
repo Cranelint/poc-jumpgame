@@ -1,0 +1,17 @@
+// Cloudflare Workers Static Assets für potsdam-bei-nacht.app. Kein Worker-Skript, nur die Spieldateien aus dist/.
+// Veröffentlichung ausschließlich manuell nach HOSTING.md. Keine Schlüssel in dieser Datei.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "potsdam-bei-nacht",
+  "compatibility_date": "2026-12-18",
+  "assets": {
+    "directory": "./dist/",
+    "not_found_handling": "404-page",
+    "html_handling": "auto-trailing-slash"
+  },
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [
+    { "pattern": "potsdam-bei-nacht.app", "custom_domain": true }
+  ]
+}
