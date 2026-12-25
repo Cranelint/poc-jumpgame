@@ -2,7 +2,7 @@
 
 Retro-Pixel-Spiel in Draufsicht. Der Alte Fritz, Atze, Lotte oder Dino macht Nachtschicht in Potsdam und merkt, dass sich eine Stadt nicht herumkommandieren lässt. Die Figur leuchtet Leute an, bis sie zuhören und selbst aufräumen, sammelt Müll, leert Papierkörbe, meldet Sperrmüll und schrubbt Tags. Zwischen den Wellen reichen die Taler entweder für eigene Ausrüstung oder für Streetwork, Jugendclub, freie Wand und Kehrmaschine. Sechs Stadtteile, vier Figuren, zwei Anlässe, elf Faktenkarten mit Quelle. Das Spiel läuft offline als App und hat eine freiwillige Online-Bestenliste.
 
-**Spielen:** https://cranelint.github.io/poc-jumpgame/
+**Spielen:** https://potsdam-bei-nacht.app/
 
 | | Tastatur | iPhone und iPad |
 |---|---|---|

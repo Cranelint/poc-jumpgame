@@ -1,6 +1,6 @@
 # Hosting und Umzug von Potsdam bei Nacht
 
-Stand 25.12.2026. Heute läuft das Spiel über GitHub Pages aus `Cranelint/poc-jumpgame`. Ziel ist `potsdam-bei-nacht.app` über Cloudflare Workers Static Assets, mit dem Code im privaten Repository `Birkenbyte/app-potsdam-bei-nacht`. Die Grundlinie steht in `HOSTING.md` im Repository `Birkenbyte/website`. Hier steht nur, was beim Spiel anders ist. Die Schritte mit Cloudflare-Konto führt Max selbst aus. Dieses Repository enthält keine Schlüssel und kein automatisches Deployment.
+Stand 25.12.2026. Das Spiel läuft unter `potsdam-bei-nacht.app` über Cloudflare Workers Static Assets, der Code liegt im privaten Repository `Birkenbyte/app-potsdam-bei-nacht`. Der erste Livegang war am 25.12.2026 mit Commit `3ac6bcd`. Die frühere Fassung unter `cranelint.github.io/poc-jumpgame/` aus `Cranelint/poc-jumpgame` steht noch, siehe „Alte Adresse“. Die Grundlinie steht in `HOSTING.md` im Repository `Birkenbyte/website`. Hier steht nur, was beim Spiel anders ist. Die Schritte mit Cloudflare-Konto führt Max selbst aus. Dieses Repository enthält keine Schlüssel und kein automatisches Deployment.
 
 ## Was ausgeliefert wird
 
@@ -20,13 +20,18 @@ Daraus folgt für jede Änderung: keine Stile oder Skripte direkt im HTML und ke
 
 Cloudflare leitet `quellen.html` auf `/quellen` um und `ueber.html` auf `/ueber`. Die Links im Spiel funktionieren damit unverändert, und der Service Worker legt umgeleitete Antworten so ab, dass sie auch offline als Seite geladen werden.
 
-## Reihenfolge des Umzugs
+## Stand des Umzugs
 
-1. Max legt `Birkenbyte/app-potsdam-bei-nacht` (privat) und `Birkenbyte/potsdam-bei-nacht` (öffentlich, nur Meldungen) an.
-2. Der Code samt Verlauf wird nach `app-potsdam-bei-nacht` geschoben. Einstellungen dort: Regel für `main` ohne direkte Force-Pushes, Secret Scanning mit Push Protection, Dependabot-Warnungen.
-3. Einrichtung der Zone und erster Livegang auf Cloudflare, siehe unten.
-4. Live-Prüfung.
-5. Erst danach die alte Adresse umstellen, siehe „Alte Adresse“.
+| Schritt | Stand am 25.12.2026 |
+| --- | --- |
+| `Birkenbyte/app-potsdam-bei-nacht` (privat) und `Birkenbyte/potsdam-bei-nacht` (öffentlich, nur Meldungen) | angelegt, Code samt Verlauf umgezogen, Wikis und Projekte aus |
+| Dependabot-Warnungen im privaten Repository | an |
+| Secret Scanning mit Push Protection, Regel für `main` ohne Force-Push | im kostenlosen Tarif für private Repositories nicht verfügbar. Gitleaks läuft deshalb vor jeder Veröffentlichung im Skript |
+| Erster Livegang und Live-Prüfung | erledigt: Dateien identisch mit dem Repository, Kopfzeilen vorhanden, Rundgang bestanden bis auf den Konsolenfehler durch Web Analytics |
+| Zone: Web Analytics aus | offen. Cloudflare fügt sein Skript in die Seiten ein, die Content-Security-Policy sperrt es, in der Konsole steht ein Fehler |
+| Zone: Always Use HTTPS an | offen, `http://` wird nicht umgeleitet |
+| Zone: DNSSEC, Weiterleitung für `www` | offen |
+| Alte Adresse | offen, siehe „Alte Adresse“ |
 
 ## Einmalige Einrichtung der Zone potsdam-bei-nacht.app
 
@@ -43,7 +48,7 @@ npx wrangler login                # Anmeldung im Browser, kein Token im Reposito
 ./veroeffentlichen.sh             # Gitleaks, Testspieler, Rundgang, dist/, Dry-Run, Bestätigung, Upload
 ```
 
-Das Skript veröffentlicht nur vom sauberen Branch `main`, der mit `origin/main` übereinstimmt, und erst nach der eingetippten Bestätigung.
+Das Skript veröffentlicht nur vom sauberen Branch `main`, der mit `origin/main` übereinstimmt, und erst nach der eingetippten Bestätigung. Es bricht ab, wenn noch ein Ordner `dist/` von der letzten Veröffentlichung daliegt. Der muss vorher verschoben werden.
 
 ## Live-Prüfung
 
@@ -59,7 +64,7 @@ Zurück auf den vorigen Stand: `npx wrangler rollback` oder den vorigen Commit e
 
 ## Nach dem Livegang
 
-- Adresse unter „Spielen“ in `README.md` ändern.
+- Adresse unter „Spielen“ in `README.md` und die Links im Melde-Repository ändern. Erledigt am 25.12.2026.
 - Datenschutztext auf `birkenbyte.com/potsdam-bei-nacht/datenschutz/` anpassen: Der Hoster wechselt von GitHub zu Cloudflare.
 - An der Bestenliste ändert sich nichts. Der Schlüssel in `game.js` ist öffentlich und an keine Adresse gebunden.
 
