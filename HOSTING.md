@@ -4,7 +4,7 @@ Stand 25.12.2026. Heute läuft das Spiel über GitHub Pages aus `Cranelint/poc-j
 
 ## Was ausgeliefert wird
 
-`./bauen.sh` legt genau 18 Dateien in `dist/`: die Spielseite, Quellen- und Projektseite, eine 404-Seite, Stile, Skripte, Service Worker, Manifest, Symbole und `_headers`. Tests, `backend/`, Werkzeuge und diese Anleitung bleiben im Repository. Das Skript bricht ab, wenn eine Datei fehlt, die eine Seite lädt oder die der Service Worker offline bereithält.
+`./bauen.sh` legt genau 18 Dateien in `dist/`: die Spielseite, Quellen- und Projektseite, die Fehlerseite (`nicht-gefunden.html` wird zu `404.html`), Stile, Skripte, Service Worker, Manifest, Symbole und `_headers`. Tests, `backend/`, Werkzeuge und diese Anleitung bleiben im Repository. Das Skript bricht ab, wenn eine Datei fehlt, die eine Seite lädt oder die der Service Worker offline bereithält.
 
 ## Kopfzeilen
 

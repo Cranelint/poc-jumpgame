@@ -126,7 +126,8 @@ Reines HTML, CSS und JavaScript mit Canvas. Das Spiel hat keine Abhängigkeiten 
 | `facts.js` | die elf Faktenkarten: zwei Zeilen fürs Spiel, Zahl, Grenze, Spielmodell, Quelle |
 | `game.js` | Regeln, Nachtplan, Spiellogik, Ton, Bild, Menüs, Heft, Bestenliste und Eingabe |
 | `spiel.css`, `seiten.css` | Aussehen der Spielseite und der Textseiten |
-| `quellen.html`, `ueber.html`, `404.html` | Quellen zu Karten und Entdeckungen, Angaben zum Projekt, Fehlerseite |
+| `quellen.html`, `ueber.html` | Quellen zu Karten und Entdeckungen, Angaben zum Projekt |
+| `nicht-gefunden.html` | Fehlerseite für Cloudflare, wird beim Bauen zu `404.html` |
 | `sw.js`, `manifest.webmanifest` | Offline-Kopie und Installation als App |
 | `backend/bestenliste.sql` | Tabelle und Funktionen der Bestenliste |
 | `tests/` | Testspieler und Rundgang durch alle Menüs |
