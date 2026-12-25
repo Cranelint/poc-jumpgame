@@ -1,6 +1,6 @@
 # Potsdam bei Nacht
 
-Kleines Retro-Pixel-Spiel in Draufsicht (Proof of Concept). Gangs müllen nachts Potsdam zu. Der Alte Fritz leuchtet sie mit der Taschenlampe an, bis sie abhauen, und sammelt ihren Müll ein. Vier Stadtteile lassen sich frei erkunden.
+Kleines Retro-Pixel-Spiel in Draufsicht (Proof of Concept). Gangs müllen nachts Potsdam zu und sprühen Graffiti an die Wände. Der Alte Fritz leuchtet sie mit der Taschenlampe an, bis sie abhauen, und räumt hinter ihnen auf. Auf Dauer hilft das allein nicht: Wer nicht in Streetwork und Jugendclub investiert, wird von den Wellen überrollt. Vier Stadtteile lassen sich frei erkunden.
 
 **Spielen:** https://cranelint.github.io/poc-jumpgame/
 
@@ -19,19 +19,32 @@ Erst den Modus wählen, dann die Karte. Gespielt wird in Wellen von 75 Sekunden.
 - **Eine Nacht:** fünf Wellen bis zum Morgen. Wer sie übersteht, hat gewonnen.
 - **Endlos:** Welle um Welle, bis die Stadt vermüllt ist.
 
-Verloren ist in beiden Modi, wenn 70 Teile Müll gleichzeitig herumliegen. Ein Teil Müll zählt einen Punkt, jeder Vertriebene fünf, jede Entdeckung zehn. Der Rekord wird je Karte und Modus geführt und auch gesichert, wenn man mittendrin aufhört.
+Verloren ist in beiden Modi, wenn 70 Teile Müll und Graffiti gleichzeitig da sind. Ein Teil Müll oder ein entferntes Graffiti zählt einen Punkt, jeder Vertriebene und jeder Überzeugte fünf, jede Entdeckung zehn. Der Rekord wird je Karte und Modus geführt und auch gesichert, wenn man mittendrin aufhört.
 
 ## Shop nach jeder Welle
 
-Müll, vertriebene Jugendliche, ganze Gangs, Entdeckungen und jede geschaffte Welle bringen Taler. Dafür gibt es zwischen den Wellen:
+Müll, entfernte Graffiti, vertriebene Jugendliche, ganze Gangs, Entdeckungen und jede geschaffte Welle bringen Taler. Der Shop hat zwei Spalten, und die Taler reichen nie für alles.
 
-| | Wirkung | Stufen |
+| Ausrüstung | Wirkung | Stufen |
 |---|---|---|
 | E-Scooter | Fritz fährt Roller und ist schneller | 3 |
-| Große Lampe | Der Lichtkegel reicht weiter und wird breiter | 3 |
-| Akku | Die Lampe hält länger durch | 3 |
+| Große Lampe | Der Lichtkegel reicht weiter und wird breiter, der Akku hält länger | 3 |
 | Müllgreifer | Müll wird aus größerer Entfernung eingesammelt | 3 |
 | Polizei-Funk | Ein Anruf mehr, höchstens drei auf Vorrat. Wird mit jedem Kauf teurer | |
+
+| Vorbeugen | Wirkung | Stufen |
+|---|---|---|
+| Streetwork | Je Stufe ist eine Gang weniger gleichzeitig unterwegs, und vertriebene Gangs kommen später wieder | 3 |
+| Jugendclub | Alle 20, 13 oder 8 Sekunden steigt jemand von selbst aus. Wer bleibt, müllt etwas weniger | 3 |
+| Legale Wand | Je Stufe sprühen die Sprayer ein Drittel öfter dort statt an Hauswände | 3 |
+
+## Vorbeugen statt nur verjagen
+
+Das ist die Idee hinter dem Spiel: Lampe und Polizei bekämpfen nur, was schon da ist. Jede Welle bringt mehr und größere Gangs, die schneller Müll machen. Ein Testspieler aus Code, der nur Ausrüstung kauft, verliert im Endlosmodus um Welle 7 bis 9. Kauft derselbe Testspieler abwechselnd Ausrüstung und Vorbeugen, kommt er bis Welle 12 bis 15. „Eine Nacht“ mit ihren fünf Wellen ist auch ohne Vorbeugen zu schaffen.
+
+## Graffiti
+
+Die Sprayer-Crew ist auf jeder Karte dabei. Ihre Tags landen an der nächsten Hauswand und zählen wie Müll. Einsammeln geht nicht: Man bleibt kurz davor stehen, bis der Balken voll ist, dann ist die Wand wieder sauber. Das bringt zwei Taler.
 
 ## Polizei rufen
 
@@ -66,4 +79,4 @@ Reines HTML, CSS und JavaScript mit Canvas. Kein Build, keine Abhängigkeiten, k
 | `maps.js` | die vier Karten als Daten: Gebiete, Wege, Gebäude, Reviere, Entdeckungen, Flutlicht |
 | `game.js` | Regeln (Wellen, Preise), Spiellogik, Ton, Bild und Eingabe |
 
-Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen. Eine neue Karte ist ein weiterer Eintrag in `MAPS` in `maps.js`. Schwierigkeit und Preise stehen am Anfang von `game.js`.
+Lokal starten: `python3 -m http.server`, dann http://localhost:8000 öffnen. Eine neue Karte ist ein weiterer Eintrag in `MAPS` in `maps.js`. Schwierigkeit und Preise stehen am Anfang von `game.js`. Dort steht auch `COFFEE`: Trägt man einen Spendenlink ein, erscheint im Hauptmenü „Kaffee spendieren“.

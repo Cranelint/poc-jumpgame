@@ -7,24 +7,36 @@ const SPEED = 1.3, BEAM = 92, HALF = 0.42, BATTERY = 600, LIMIT = 70, SCARE = 42
 const WAVE_TIME = 75 * 60, NIGHT_WAVES = 5;      // eine Welle dauert 75 Sekunden, „Eine Nacht“ hat fünf davon
 const FLOOD_ON = 15 * 60, FLOOD_REST = 30 * 60;  // Flutlicht: Leuchtdauer und Pause danach
 const COP_TIME = 11 * 60, COP_SPEED = 2, COP_RANGE = 46, MAX_CALLS = 3;
+const SCRUB = 40;                                 // so lange steht man vor einem Graffiti, bis es weg ist
+const CLUB_EVERY = [0, 1200, 780, 480];           // Jugendclub: alle 20, 13 oder 8 Sekunden steigt jemand aus
+const COFFEE = '';                                // Spendenlink, zum Beispiel von Ko-fi. Leer heißt: kein Link im Menü
 
 // Jede Welle wird etwas schwerer
 const difficulty = n => ({
   gangs: Math.min(M.maxGangs, 2 + Math.floor(n / 2)),  // gleichzeitig aktive Gangs: eine mehr bei Welle 2, 4, 6 ...
   size: Math.min(6, 3 + Math.floor((n - 1) / 3)),      // Jugendliche pro neuer Gang: einer mehr bei Welle 4, 7, 10
-  litter: Math.max(0.2, 1 - 0.06 * (n - 1)),           // Pause zwischen zwei Teilen Müll
+  litter: n < 14 ? 1 - 0.06 * (n - 1) : 0.22 * 0.93 ** (n - 14), // Pause zwischen zwei Teilen Müll, schrumpft immer weiter
   scare: Math.min(120, SCARE + 5 * (n - 1)),           // nötige Leuchtdauer
   speed: Math.min(1.7, 1 + 0.05 * (n - 1)),            // Tempo der Gangs
   pause: Math.max(150, 540 - 45 * (n - 1)),            // Ruhe, bis eine vertriebene Gang ersetzt wird: erst 9, später 2,5 Sekunden
 });
-const rules = S => { const D = difficulty(S.wave); if (!S.endless) D.litter *= 1.35; return D; }; // „Eine Nacht“ ist gemächlicher
+// Vorbeugen dämpft die Wellen: Streetwork hält Gangs fern, der Jugendclub bremst den Müll
+const rules = S => {
+  const D = difficulty(S.wave), u = S.up;
+  if (!S.endless) D.litter *= 1.35; // „Eine Nacht“ ist gemächlicher
+  D.gangs = Math.max(2, D.gangs - u.street); D.pause *= 1 + 0.35 * u.street;
+  D.litter *= 1 + 0.12 * u.club;
+  return D;
+};
 
-// Shop nach jeder Welle: Kosten je Stufe in Talern
+// Shop nach jeder Welle: Kosten je Stufe in Talern. Links Ausrüstung, rechts Vorbeugen (care), in Leserichtung des Rasters
 const SHOP = [
   { id: 'scooter', name: 'E-SCOOTER', short: 'SCHNELLER', max: 3, cost: [15, 30, 50] },
-  { id: 'lamp', name: 'GROSSE LAMPE', short: 'MEHR LICHT', max: 3, cost: [15, 30, 50] },
-  { id: 'battery', name: 'AKKU', short: 'HÄLT LÄNGER', max: 3, cost: [10, 20, 35] },
+  { id: 'street', name: 'STREETWORK', short: 'WENIGER GANGS', max: 3, cost: [20, 40, 65], care: true },
+  { id: 'lamp', name: 'GROSSE LAMPE', short: 'LICHT UND AKKU', max: 3, cost: [15, 30, 50] },
+  { id: 'club', name: 'JUGENDCLUB', short: 'KIDS STEIGEN AUS', max: 3, cost: [20, 40, 65], care: true },
   { id: 'grab', name: 'MÜLLGREIFER', short: 'GREIFT WEIT', max: 3, cost: [10, 20, 35] },
+  { id: 'wall', name: 'LEGALE WAND', short: 'SPRÜHEN DORT', max: 3, cost: [10, 20, 30], care: true },
   { id: 'radio', name: 'POLIZEI-FUNK', short: 'ANRUF +1', max: MAX_CALLS, cost: [25] }, // wird mit jedem Kauf 15 Taler teurer
 ];
 const level = (S, item) => item.id === 'radio' ? S.calls : S.up[item.id];
@@ -32,7 +44,7 @@ const price = (S, item) => item.id === 'radio' ? item.cost[0] + 15 * S.radioBuys
 const stats = S => ({
   speed: SPEED * (1 + 0.14 * S.up.scooter),
   beam: BEAM + 20 * S.up.lamp, half: HALF + 0.05 * S.up.lamp,
-  battery: BATTERY * (1 + 0.4 * S.up.battery), charge: 1.6 + 0.3 * S.up.battery,
+  battery: BATTERY * (1 + 0.3 * S.up.lamp), charge: 1.6 + 0.25 * S.up.lamp,
   grab: 13 + 9 * S.up.grab,
 });
 
@@ -86,7 +98,26 @@ const say = (S, lines, frames = 170) => { S.toast = lines; S.toastT = frames; };
 
 function drop(S, g, x, y) {
   if (!free(x, y)) return; // nie in Mauern oder im Wasser
-  S.litter.push({ x: Math.round(x), y: Math.round(y), kind: TYPES[g][1] });
+  S.litter.push({ x: Math.round(x), y: Math.round(y), kind: TYPES[g][1] === 'tag' ? 'spray' : TYPES[g][1] }); // Sprayer lassen Dosen fallen
+}
+// Graffiti landet an der nächsten freien Hauswand. Mit einer legalen Wand sprühen sie immer öfter dort.
+function spray(S, k) {
+  if (rnd(S) < S.up.wall * 0.34) { k.say = 'AB ZUR LEGALEN WAND'; k.sayT = 110; return; }
+  let best = -1, near = 70;
+  for (const c of M.walls) {
+    const [x, y] = anchor(c), d = Math.hypot(x - k.x, y - k.y);
+    if (d < near && !S.litter.some(l => l.kind === 'tag' && l.x === x && l.y === y)) { near = d; best = c; }
+  }
+  if (best < 0) return drop(S, k.g, k.x, k.y);
+  const [x, y] = anchor(best);
+  S.litter.push({ x, y, kind: 'tag', v: Math.floor(rnd(S) * 3), scrub: 0 });
+}
+// Ein Jugendlicher ist weg. War es der letzte, ist die Gang aufgelöst: Taler und voller Akku.
+function sendOff(S, k, from, line, fx) {
+  k.gone = 1; k.ax = from.x; k.ay = from.y; k.say = line; k.sayT = 90;
+  if (S.kids.some(o => o.id === k.id && !o.gone)) return;
+  S.gangs.find(o => o.id === k.id).done = true; S.coins += 2; S.p.battery = stats(S).battery; S.p.empty = false;
+  say(S, [TYPES[k.g][0] + ' IST WEG!']); fx('calm');
 }
 function addGang(S, g, [hx, hy], size, fresh = false) {
   const id = S.nextId++, X = hx * T, Y = hy * T;
@@ -105,7 +136,7 @@ function newGame(mode, seed = 7, endless = false) {
   const S = {
     mode, seed, endless, t: 0, time: 0, wait: 0, wave: 1, waveT: 0, bonus: 0, picked: 0, chased: 0, coins: 0, calls: 1, radioBuys: 0, spawn: 0, nextId: 0,
     area: '', banner: 0, toast: [], toastT: 0, record: false, flash: null,
-    up: { scooter: 0, lamp: 0, battery: 0, grab: 0 }, found: [], flood: M.lights.map(() => -FLOOD_REST), cops: [], copT: 0, radios: [],
+    up: { scooter: 0, lamp: 0, grab: 0, street: 0, club: 0, wall: 0 }, won: 0, found: [], flood: M.lights.map(() => -FLOOD_REST), cops: [], copT: 0, radios: [],
     p: { x: M.start[0] * T, y: M.start[1] * T, aim: -Math.PI / 2, step: 0, dir: 'up', battery: BATTERY, on: false, empty: false },
     gangs: [], kids: [], litter: [],
   };
@@ -117,7 +148,7 @@ function newGame(mode, seed = 7, endless = false) {
   }
   return S;
 }
-const points = S => S.picked + S.chased * 5 + S.found.length * 10;
+const points = S => S.picked + (S.chased + S.won) * 5 + S.found.length * 10;
 
 // Nachschub: Neue Gangs tauchen möglichst außerhalb des Bildes auf, nie zwei am selben Ort
 function spawnStep(S, D) {
@@ -192,6 +223,7 @@ function nextWave(S) {
 const SHOUTS = ['WEG HIER!', 'MEINE AUGEN!', 'LAUFT!', 'WER IST DAS?', 'DER ALTE FRITZ!', 'NIX WIE WEG!'];
 const COP_SHOUTS = ['DIE BULLEN!', 'POLIZEI!', 'ABFLUG!', 'NIX WIE WEG!'];
 const TALK = ['CHILL MAL', 'SIEHT DOCH KEINER', 'DIGGA...', 'IST DOCH EGAL', 'HAHA!'];
+const CLUB_LINES = ['ICH GEH IN DEN CLUB', 'KEIN BOCK AUF STRESS', 'LIEBER KICKERN', 'BIN RAUS, LEUTE'];
 
 function step(S, input, fx) {
   S.t++;
@@ -223,6 +255,11 @@ function step(S, input, fx) {
 
     // Einsammeln: Müll bringt Taler, ein Funkgerät einen Anruf bei der Polizei
     S.litter = S.litter.filter(l => {
+      if (l.kind === 'tag') { // Graffiti muss man wegschrubben: kurz davor stehen bleiben
+        if (Math.abs(l.x - p.x) > 12 || Math.abs(l.y - p.y) > 12) { l.scrub = Math.max(0, l.scrub - 1); return true; }
+        if (++l.scrub < SCRUB) return true;
+        S.picked++; S.coins += 2; fx('pick'); return false;
+      }
       if (Math.abs(l.x - p.x) > st.grab || Math.abs(l.y - p.y) > st.grab - 1) return true;
       S.picked++; S.coins++; fx('pick'); return false;
     });
@@ -232,6 +269,14 @@ function step(S, input, fx) {
       fx('radio'); return false;
     });
     if (input.call) callPolice(S, fx);
+    // Jugendclub: Ab und zu steigt jemand von selbst aus
+    if (S.up.club && S.time % CLUB_EVERY[S.up.club] === 0) {
+      const awake = S.kids.filter(k => !k.gone && !k.born);
+      if (awake.length) {
+        const k = awake[Math.floor(rnd(S) * awake.length)], home = S.gangs.find(o => o.id === k.id);
+        S.won++; sendOff(S, k, home, CLUB_LINES[Math.floor(rnd(S) * CLUB_LINES.length)], fx); fx('club');
+      }
+    }
 
     // Entdeckungen: Wissen, Taler und ein voller Akku
     M.finds.forEach((f, i) => {
@@ -270,12 +315,8 @@ function step(S, input, fx) {
       k.scare += cop ? 3 : 1; k.step += 1; k.face = dx < 0 ? -1 : 1; k.up = dy < 0;
       if (k.scare > 10) walk(k, dx / d * 0.7 * D.speed, dy / d * 0.7 * D.speed);
       if (k.scare >= D.scare) {
-        k.gone = 1; k.ax = from.x; k.ay = from.y; S.chased++; S.coins++; fx('scare');
-        const shouts = cop ? COP_SHOUTS : SHOUTS; k.say = shouts[Math.floor(rnd(S) * shouts.length)]; k.sayT = 80;
-        if (S.kids.every(o => o.id !== k.id || o.gone)) { // die ganze Gang ist weg: Belohnung
-          S.gangs.find(o => o.id === k.id).done = true; S.coins += 2; p.battery = st.battery; p.empty = false;
-          say(S, [TYPES[k.g][0] + ' VERTRIEBEN!']); fx('calm');
-        }
+        const shouts = cop ? COP_SHOUTS : SHOUTS;
+        S.chased++; S.coins++; fx('scare'); sendOff(S, k, from, shouts[Math.floor(rnd(S) * shouts.length)], fx);
       }
       continue;
     }
@@ -294,7 +335,8 @@ function step(S, input, fx) {
       } else { k.step += 0.6; k.face = ex < 0 ? -1 : 1; k.up = ey < -Math.abs(ex); }
     }
     if (S.mode === 'play' && --k.litter <= 0) {
-      k.litter = (1700 + rnd(S) * 1300) * D.litter; drop(S, k.g, k.x, k.y);
+      k.litter = (1700 + rnd(S) * 1300) * D.litter;
+      if (TYPES[k.g][1] === 'tag') spray(S, k); else drop(S, k.g, k.x, k.y);
       if (TYPES[k.g][1] === 'bang') { S.flash = { x: k.x, y: k.y, t: 16 }; if (pd < 220) fx('bang'); }
     }
   }
@@ -337,6 +379,7 @@ const sound = {
       deny: () => seq([196, 185], 0.09, 0.05),
       find: () => seq([659, 784, 988, 1319], 0.08, 0.045),
       radio: () => seq([1047, 1047, 1568], 0.07, 0.04),
+      club: () => seq([523, 784], 0.1, 0.03),
       flood: () => { this.note(90, t, 0.25, 0.1, 'sawtooth', 0.6); this.note(1200, t + 0.1, 0.5, 0.02, 'triangle'); },
       siren: () => seq([440, 587, 440, 587, 440, 587], 0.24, 0.045), // Tatütata
     })[name]();
@@ -386,7 +429,7 @@ function draw() {
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.drawImage(M.terrain, cx, cy, W, H, 0, 0, W, H);
   g.translate(-cx, -cy);
-  for (const l of S.litter) { const img = LITTER[l.kind]; blit(g, img, l.x - img.width / 2, l.y - img.height + 2); }
+  for (const l of S.litter) if (l.kind !== 'tag') { const img = LITTER[l.kind]; blit(g, img, l.x - img.width / 2, l.y - img.height + 2); }
   for (const r of S.radios) blit(g, radio, r.x - 3, r.y - 9);
 
   // Alles Stehende nach Fußpunkt sortiert zeichnen
@@ -396,6 +439,7 @@ function draw() {
     if (fade && covered.some(o => o.y < y && o.y > y - img.height + 4 && o.x > x && o.x < x + img.width)) g.globalAlpha = 0.4;
     g.drawImage(img, x, y - img.height); g.globalAlpha = 1;
   }]);
+  for (const l of S.litter) if (l.kind === 'tag' && seen(l.x - 7, l.y - 18, 14, 10)) items.push([l.y - 2, () => g.drawImage(TAGS[l.v], l.x - 7, l.y - 18)]); // Graffiti sitzt auf der Wand: bei gleicher Höhe nach dem Haus und vor den Figuren
   const shadow = (x, y) => { g.fillStyle = 'rgba(20,16,44,.35)'; g.fillRect(Math.round(x) - 5, Math.round(y) - 1, 10, 3); };
   for (const k of S.kids) if (k.gone < 110 && seen(k.x - 8, k.y - 20, 16, 24)) items.push([k.y, () => {
     const set = kidSprites[k.g][k.up ? 'back' : 'front'], shake = k.scare > 8 && !k.gone ? Math.floor(S.t / 2) % 2 : 0;
@@ -438,7 +482,11 @@ function draw() {
   if (!title) {
     // Müll blitzt ab und zu auf, auch im Dunkeln und hinter Häusern
     g.fillStyle = '#fff3c4';
-    for (const l of S.litter) if (seen(l.x - 3, l.y - 6, 6, 6) && (S.t + l.x * 7 + l.y * 13) % 150 < 12) { g.fillRect(l.x - 2, l.y - 3, 5, 1); g.fillRect(l.x, l.y - 5, 1, 5); }
+    for (const l of S.litter) {
+      const up = l.kind === 'tag' ? 13 : 3;
+      if (seen(l.x - 3, l.y - up - 3, 6, 6) && (S.t + l.x * 7 + l.y * 13) % 150 < 12) { g.fillRect(l.x - 2, l.y - up, 5, 1); g.fillRect(l.x, l.y - up - 2, 1, 5); }
+      if (l.scrub > 0) { g.fillStyle = INK; g.fillRect(l.x - 8, l.y - 24, 16, 4); g.fillStyle = '#9fe8ff'; g.fillRect(l.x - 7, l.y - 23, Math.round(14 * l.scrub / SCRUB), 2); g.fillStyle = '#fff3c4'; }
+    }
     // Funkgeräte, Entdeckungen und Schalter funkeln dauernd
     const pulse = Math.floor(S.t / 9) % 4, r = pulse === 3 ? 1 : pulse;
     for (const o of S.radios) star(g, o.x, o.y - 12, 1 + r, '#7db4ff');
@@ -465,7 +513,7 @@ function hud(g, cx, cy) {
     const top = half - 74;
     center('POTSDAM', top, '#ffd257', 5); center('BEI NACHT', top + 33, '#ffffff', 3);
     if (ui.mode === null) {
-      center('GANGS MÜLLEN DIE STADT ZU.', top + 60); center('LEUCHTE SIE AN, SAMMLE DEN MÜLL EIN.', top + 70);
+      center('GANGS MÜLLEN UND SPRÜHEN ALLES ZU.', top + 60); center('LEUCHTE SIE AN, RÄUM AUF, BEUGE VOR.', top + 70);
       center(touch ? 'LINKS LAUFEN, RECHTS LEUCHTEN' : 'PFEILE LAUFEN, LEERTASTE LEUCHTET', half + 50);
       center(touch ? 'BLAUE TASTE RUFT DIE POLIZEI' : 'TASTE E RUFT DIE POLIZEI', half + 60);
     } else {
@@ -477,10 +525,11 @@ function hud(g, cx, cy) {
   const best = save.maps[M.id][S.endless ? 'endless' : 'night'];
   if (S.mode === 'shop') {
     veil(0, H);
-    center('WELLE ' + S.wave + ' GESCHAFFT', half - 78, '#ffd257', textWidth('WELLE 10 GESCHAFFT', 2) < W - 70 ? 2 : 1);
-    center('+' + S.bonus + ' TALER BONUS', half - 60);
-    center('DU HAST ' + S.coins + ' TALER', half - 49, '#ffd257');
-    if (!S.wait) center(ui.note || 'RÜSTE DICH FÜR WELLE ' + (S.wave + 1), half + 50);
+    center('WELLE ' + S.wave + ' GESCHAFFT', half - 84, '#ffd257', textWidth('WELLE 10 GESCHAFFT', 2) < W - 70 ? 2 : 1);
+    center('DU HAST ' + S.coins + ' TALER', half - 66, '#ffd257');
+    if (S.wait) return;
+    text(g, 'AUSRÜSTUNG', mid - 49, half - 55, '#ffffff', 1, 0.5); text(g, 'VORBEUGEN', mid + 49, half - 55, '#8fe0b0', 1, 0.5);
+    center(ui.note || 'VORBEUGEN HÄLT SPÄTERE WELLEN KLEIN', half + 68);
     return;
   }
   const bar = (x, y, w, v, col) => { g.fillStyle = INK; g.fillRect(x - 1, y - 1, w + 2, 7); g.fillStyle = '#59528a'; g.fillRect(x, y, w, 5); g.fillStyle = col; g.fillRect(x, y, Math.round(w * v), 5); };
@@ -509,12 +558,13 @@ function hud(g, cx, cy) {
     }
     return;
   }
-  veil(half - 56, 124);
-  const y = half - 46, win = S.mode === 'win';
+  veil(half - 66, 134);
+  const y = half - 58, win = S.mode === 'win';
   center(win ? M.name + ' SCHLÄFT' : 'ALLES VERMÜLLT', y, win ? '#ffd257' : '#f0655a', 2);
   center(points(S) + ' PUNKTE, WELLE ' + S.wave, y + 20);
-  center(S.picked + ' MÜLL, ' + S.chased + ' VERJAGT, ' + S.found.length + ' ENTDECKT', y + 30);
-  center(S.record ? 'NEUER REKORD!' : 'REKORD HIER: ' + (best || '-') + ' PUNKTE', y + 42, '#ffd257');
+  center(S.picked + ' MÜLL UND GRAFFITI, ' + S.chased + ' VERJAGT', y + 30);
+  center(S.won + ' ÜBERZEUGT, ' + S.found.length + ' ENTDECKT', y + 40);
+  center(S.record ? 'NEUER REKORD!' : 'REKORD HIER: ' + (best || '-') + ' PUNKTE', y + 52, '#ffd257');
 }
 
 // ---------- 5 Eingabe und Schleife ----------
@@ -563,7 +613,7 @@ function label(button, rows) {
 const addButton = (menu, id, cls = '') => { const b = document.createElement('button'); b.type = 'button'; b.id = id; b.className = cls; b.append(document.createElement('canvas')); el(menu).append(b); return b; };
 for (const id of MAP_IDS) addButton('maps', 'map-' + id);
 addButton('maps', 'back', 'wide');
-for (const item of SHOP) addButton('shop', 'buy-' + item.id);
+for (const item of SHOP) addButton('shop', 'buy-' + item.id, item.care ? 'care' : '');
 addButton('shop', 'next', 'go');
 for (const [id, s] of [['night', 'EINE NACHT'], ['endless', 'ENDLOS'], ['resume', 'WEITER'], ['quit', 'MENÜ'], ['again', 'NOCHMAL'], ['home', 'MENÜ'], ['back', 'ZURÜCK'], ['next', 'WEITER']]) label(el(id), [[s]]);
 el('back').setAttribute('aria-label', 'Zurück zur Wahl des Modus'); el('next').setAttribute('aria-label', 'Weiter zur nächsten Welle');
@@ -578,12 +628,13 @@ const renderMaps = () => {
 const renderShop = () => {
   for (const item of SHOP) {
     const b = el('buy-' + item.id), lv = level(S, item), full = lv >= item.max, cost = price(S, item), poor = !full && S.coins < cost;
-    label(b, [[item.name, lv + '/' + item.max], [item.short, full ? 'VOLL' : cost + ' T', full ? '#ffd257' : poor ? '#f3aaa2' : '#ffffff']]);
-    b.classList.toggle('dim', full || poor);
+    label(b, [[item.name, full ? 'VOLL' : lv + '/' + item.max, full ? '#ffd257' : '#ffffff'], [item.short, full ? '' : cost + ' T', poor ? '#f3aaa2' : '#ffffff']]);
+    b.classList.toggle('dim', poor);
     b.setAttribute('aria-label', `${item.name}, ${item.short}, Stufe ${lv} von ${item.max}, ${full ? 'voll ausgebaut' : `kostet ${cost} Taler${poor ? ', zu teuer' : ''}`}`);
   }
 };
 const announce = s => { el('live').textContent = s; };
+if (COFFEE) { el('coffee').href = COFFEE; label(el('coffee'), [['KAFFEE SPENDIEREN']]); }
 
 const MENUS = ['menu', 'maps', 'shop', 'over', 'pausemenu'];
 const openMenu = () => paused ? 'pausemenu' : S.mode === 'title' ? (ui.mode === null ? 'menu' : 'maps') : S.mode === 'play' || S.wait ? null : S.mode === 'shop' ? 'shop' : 'over';
@@ -594,6 +645,7 @@ const showMenus = () => {
   if (open === shown) return;
   shown = open;
   document.documentElement.classList.toggle('idle', !playing);
+  el('coffee').hidden = !COFFEE || open !== 'menu';
   if (open === 'maps') renderMaps();
   if (open === 'shop') { ui.note = ''; renderShop(); }
   for (const id of MENUS) el(id).hidden = id !== open;

@@ -12,6 +12,7 @@ const noise = (x, y) => { const n = Math.sin(x * 127.1 + y * 311.7) * 43758.5453
 const TYPES = [
   ['PIZZA-GANG', 'pizza', '#d8473f'], ['VAPE-CREW', 'vape', '#c56ad8'], ['SCOOTER-BANDE', 'scooter', '#3fae7a'], ['DOSEN-CLIQUE', 'can', '#3f8fd8'], ['GRILL-TRUPP', 'grill', '#e08a3a'],
   ['BÖLLER-BANDE', 'bang', '#d8c23f'], ['POPCORN-GANG', 'popcorn', '#e9dfc4'], ['WAGEN-BANDE', 'cart', '#7fb7c9'], ['SOFA-TRUPP', 'sofa', '#9a6fb0'],
+  ['SPRAYER-CREW', 'tag', '#ff5fa2'], // sprüht Graffiti an die nächste Hauswand
 ];
 
 // Pixelschrift: fünf Zeilen pro Zeichen
@@ -319,4 +320,13 @@ Object.assign(LITTER, {
   popcorn: sprite(['.wcw.', 'wcwcw', 'rwrwr', 'rwrwr', '.rwr.']),
   cart: sprite(['k.......', 'kqqqqqqq', '.qlqlqlq', '.qqqqqq.', '..qqqq..', '.k....k.']),
   sofa: sprite(['.vvvvvvvvvv.', 'vvvvvvvvvvvv', 'vmmmmmmmmmmv', 'vmmmmmmmmmmv', 'k..........k']),
+  spray: sprite(['.qq.', '.kk.', 'vvvv', 'vwwv', 'vvvv', 'vvvv']),
 });
+// Graffiti: drei bunte Schriftzüge für Hauswände
+const TAGS = [['#ff5fa2', '#ffe14d'], ['#4de1ff', '#ff5fa2'], ['#9dff4d', '#4de1ff']].map(([main, second], v) => surface(14, 10, px => {
+  for (let x = 0; x < 14; x++) {
+    const y = 4 + Math.round(Math.sin(x * (0.9 + v * 0.35) + v * 2) * 2.4);
+    px(x, y - 1, 1, 3, INK); px(x, y, 1, 2, main); if (x % 3 === v) px(x, Math.max(0, y - 2), 1, 1, second);
+  }
+  px(1, 9, 12, 1, second); px(2 + v * 4, 7, 2, 2, second);
+}));

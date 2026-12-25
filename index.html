@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Potsdam bei Nacht</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="description" content="Kleines Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz vertreibt nachts mit der Taschenlampe Müll-Gangs aus Potsdam. Vier Karten: Innenstadt, Babelsberg, Stern und Schlaatz.">
+<meta name="description" content="Kleines Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz vertreibt nachts mit der Taschenlampe Müll-Gangs und Sprayer aus Potsdam. Wer in Streetwork und Jugendclub investiert, hält die Stadt im Griff. Vier Karten: Innenstadt, Babelsberg, Stern und Schlaatz.">
 <meta name="theme-color" content="#12102a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Potsdam bei Nacht">
@@ -22,14 +22,19 @@ canvas{display:block;image-rendering:pixelated;outline:none}
 .menu{position:absolute;left:0;right:0;top:calc(50% + var(--k) * 12px);display:flex;justify-content:center;gap:calc(var(--k) * 8px)}
 .menu.grid{display:grid;grid-template-columns:repeat(2,max-content);gap:calc(var(--k) * 4px)}
 #maps{top:calc(50% - var(--k) * 8px)}
-#shop{top:calc(50% - var(--k) * 38px)}
+#shop{top:calc(50% - var(--k) * 46px)}
 .menu[hidden],#pause[hidden]{display:none}
 .menu button{display:grid;place-items:center;width:calc(var(--k) * 74px);height:calc(var(--k) * 26px);padding:0;border:0;background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c;cursor:pointer;touch-action:none}
 .menu.grid button{width:calc(var(--k) * 94px);height:calc(var(--k) * 24px)}
 .menu button:first-child,.menu button.go{background:#d8473f;box-shadow:inset 0 calc(var(--k) * -3px) #9c2b35,0 0 0 calc(var(--k) * 1px) #0b0a1c}
 .menu.grid button:first-child{background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c}
 .menu.grid button.wide{grid-column:1/-1;justify-self:center;width:calc(var(--k) * 60px);height:calc(var(--k) * 18px);background:#38346b}
-.menu button.dim{background:#34315a;box-shadow:inset 0 calc(var(--k) * -3px) #232042,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+#shop button.care{background:#2f7d5c;box-shadow:inset 0 calc(var(--k) * -3px) #1f5a41,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+#coffee{position:absolute;left:0;right:0;bottom:calc(var(--k) * 5px);width:max-content;margin:0 auto;padding:calc(var(--k) * 2px) calc(var(--k) * 4px);background:#38346b;box-shadow:0 0 0 calc(var(--k) * 1px) #0b0a1c}
+#coffee[hidden]{display:none}
+#coffee canvas{display:block}
+.menu button.dim,#shop button.dim{background:#34315a;box-shadow:inset 0 calc(var(--k) * -3px) #232042,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+#shop button.care.dim{background:#27503f;box-shadow:inset 0 calc(var(--k) * -3px) #1b382c,0 0 0 calc(var(--k) * 1px) #0b0a1c}
 .menu button:focus{outline:calc(var(--k) * 1px) solid #ffd257;outline-offset:calc(var(--k) * 1px)}
 #live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #sound,#pause{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:11px;border:0;background:none;color:#fff;cursor:pointer;touch-action:none}
@@ -93,6 +98,7 @@ canvas:focus-visible{outline:none}
   <button type="button" id="resume" aria-label="Weiterspielen"><canvas></canvas></button>
   <button type="button" id="quit" aria-label="Zum Menü, der Lauf endet"><canvas></canvas></button>
 </div>
+<a id="coffee" target="_blank" rel="noopener" aria-label="Kaffee spendieren, öffnet eine neue Seite" hidden><canvas></canvas></a>
 <div id="live" aria-live="polite"></div>
 </div>
 <div id="pad">
@@ -104,8 +110,8 @@ canvas:focus-visible{outline:none}
 </div>
 <button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M2 1h3v9H2zM6 1h3v9H6z"/></svg></button>
 <button id="sound" type="button" aria-pressed="false" aria-label="Ton aus"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4z"/><path class="on" d="M6 4h1v3H6zM8 2h1v7H8z"/><path class="off" d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM9 4h1v1H9zM10 3h1v1h-1zM9 6h1v1H9zM10 7h1v1h-1z"/></svg></button>
-<script src="art.js?v=5"></script>
-<script src="maps.js?v=5"></script>
-<script src="game.js?v=5"></script>
+<script src="art.js?v=6"></script>
+<script src="maps.js?v=6"></script>
+<script src="game.js?v=6"></script>
 </body>
 </html>

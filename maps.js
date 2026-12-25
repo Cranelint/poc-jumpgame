@@ -92,6 +92,8 @@ function finish(m) {
   const first = Math.floor((m.start[1] * T - 2) / CELL) * m.gw + Math.floor(m.start[0] * T / CELL);
   m.reach = new Uint8Array(m.gw * m.gh); m.cells = [first]; m.reach[first] = 1;
   for (let h = 0; h < m.cells.length; h++) for (const n of [m.cells[h] - 1, m.cells[h] + 1, m.cells[h] - m.gw, m.cells[h] + m.gw]) if (!m.solid[n] && !m.reach[n]) { m.reach[n] = 1; m.cells.push(n); }
+  // Plätze direkt vor einer Hauswand, mindestens zwei Zellen breit: dorthin kommt Graffiti
+  m.walls = m.cells.filter(c => c > m.gw * 6 && m.solid[c - m.gw] === 1 && (m.solid[c - m.gw - 1] === 1 || m.solid[c - m.gw + 1] === 1));
   return m;
 }
 const tiles = list => list.map(([x, y]) => [x * T, y * T]);
@@ -99,7 +101,7 @@ const tiles = list => list.map(([x, y]) => [x * T, y * T]);
 const MAPS = {
   stadt: { name: 'INNENSTADT', sub: 'VOM HAUPTBAHNHOF BIS SANSSOUCI', build() {
     const m = newMap(64, 64);
-    m.start = [31, 57]; m.maxGangs = 8; m.types = [0, 1, 2, 3, 4, 5];
+    m.start = [31, 57]; m.maxGangs = 8; m.types = [0, 9, 1, 2, 3, 4, 5];
     m.areas = [['PARK SANSSOUCI', 0, 0, 30, 21], ['HOLLÄNDISCHES VIERTEL', 30, 0, 64, 20], ['BRANDENBURGER STRASSE', 0, 20, 64, 32], ['LUSTGARTEN', 0, 32, 29, 47],
       ['ALTER MARKT', 29, 32, 64, 47], ['LANGE BRÜCKE', 29, 47, 34, 53], ['HAUPTBAHNHOF', 0, 53, 35, 64], ['NUTHEPARK', 35, 53, 64, 64]];
     m.spots = [[18, 18], [46, 10.6], [44, 29.5], [52, 44.5], [9, 40], [49, 58], [10, 30], [53, 19], [22, 36], [41, 33.5], [56, 60], [8, 57], [56, 30], [26, 11]];
@@ -143,7 +145,7 @@ const MAPS = {
 
   babelsberg: { name: 'BABELSBERG', sub: 'RUND UM BAHNHOF UND RATHAUS', build() {
     const m = newMap(48, 46);
-    m.start = [23.7, 28.2]; m.types = [6, 3, 5, 1, 2, 0];
+    m.start = [23.7, 28.2]; m.types = [6, 9, 3, 5, 1, 2, 0];
     m.areas = [['KARL-LIEBKNECHT-STRASSE', 21, 0, 26.5, 24], ['KARLI', 0, 0, 21, 14.5], ['KARL-LIEBKNECHT-STRASSE', 0, 14.5, 21, 24], ['WEBERVIERTEL', 26.5, 0, 48, 24],
       ['BAHNHOF BABELSBERG', 0, 24, 48, 32], ['RATHAUS BABELSBERG', 0, 32, 26.5, 46], ['MEDIENSTADT', 26.5, 32, 48, 46]];
     m.spots = [[11.5, 9.5], [32.4, 18.3], [10, 20], [44, 30.5], [9.4, 39], [36, 41.6], [23.7, 41], [41, 8.8], [5, 30.5]];
@@ -182,7 +184,7 @@ const MAPS = {
 
   stern: { name: 'STERN', sub: 'KEPLERPLATZ, RICHTUNG DREWITZ', build() {
     const m = newMap(48, 44);
-    m.start = [23, 25.8]; m.types = [7, 4, 0, 1, 3, 2];
+    m.start = [23, 25.8]; m.types = [7, 9, 4, 0, 1, 3, 2];
     m.areas = [['PARFORCEHEIDE', 36, 0, 48, 29], ['KEPLERPLATZ', 12, 12, 36, 24], ['NEWTONSTRASSE', 0, 0, 36, 24], ['GALILEISTRASSE', 0, 24, 36, 29], ['STERN-CENTER', 0, 29, 27, 44], ['BAGGERSEE', 27, 29, 48, 44]];
     m.spots = [[23, 17.8], [12, 41.3], [37, 30.5], [43, 26], [21.5, 11.6], [5.5, 25.6], [25.3, 33.6], [43, 8]];
     m.roads = [[2, 24, 37, 27], [9, 3, 11.5, 24], [24, 27, 26.5, 39]];
@@ -221,7 +223,7 @@ const MAPS = {
 
   schlaatz: { name: 'SCHLAATZ', sub: 'MARKTPLATZ UND NUTHEWIESEN', build() {
     const m = newMap(48, 44);
-    m.start = [21, 24.6]; m.types = [8, 4, 3, 5, 1, 7];
+    m.start = [21, 24.6]; m.types = [8, 9, 4, 3, 5, 1, 7];
     m.areas = [['NUTHEWIESEN', 37, 0, 48, 44], ['MARKTPLATZ', 12, 15, 31, 27], ['MILANHORST', 0, 0, 31, 15], ['ERLENHOF', 0, 15, 12, 27], ['SCHILFHOF', 31, 0, 37, 27], ['BISAMKIEZ', 0, 27, 20, 44], ['BIBERKIEZ', 20, 27, 37, 44]];
     m.spots = [[24.6, 23], [19, 13.3], [8, 41], [27, 41], [45.2, 13], [38.2, 6], [5.4, 20.4], [35.4, 22.6]];
     m.roads = [[2, 27, 37.5, 29.5], [9, 3, 11.5, 27], [31, 3, 33.5, 27]];
