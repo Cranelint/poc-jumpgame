@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Potsdam bei Nacht</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="description" content="Kleines Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz vertreibt nachts mit der Taschenlampe Müll-Gangs aus Potsdam.">
+<meta name="description" content="Kleines Retro-Pixel-Spiel in Draufsicht: Der Alte Fritz vertreibt nachts mit der Taschenlampe Müll-Gangs aus Potsdam. Vier Karten: Innenstadt, Babelsberg, Stern und Schlaatz.">
 <meta name="theme-color" content="#12102a">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Potsdam bei Nacht">
@@ -20,10 +20,18 @@ body{display:flex;flex-direction:column;height:100dvh;touch-action:none;user-sel
 #stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
 canvas{display:block;image-rendering:pixelated;outline:none}
 .menu{position:absolute;left:0;right:0;top:calc(50% + var(--k) * 12px);display:flex;justify-content:center;gap:calc(var(--k) * 8px)}
+.menu.grid{display:grid;grid-template-columns:repeat(2,max-content);gap:calc(var(--k) * 4px)}
+#maps{top:calc(50% - var(--k) * 8px)}
+#shop{top:calc(50% - var(--k) * 38px)}
 .menu[hidden],#pause[hidden]{display:none}
-.menu button{display:grid;place-items:center;width:calc(var(--k) * 74px);height:calc(var(--k) * 26px);padding:0;border:0;background:#d8473f;box-shadow:inset 0 calc(var(--k) * -3px) #9c2b35,0 0 0 calc(var(--k) * 1px) #0b0a1c;cursor:pointer;touch-action:none}
-.menu button+button{background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+.menu button{display:grid;place-items:center;width:calc(var(--k) * 74px);height:calc(var(--k) * 26px);padding:0;border:0;background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c;cursor:pointer;touch-action:none}
+.menu.grid button{width:calc(var(--k) * 94px);height:calc(var(--k) * 24px)}
+.menu button:first-child,.menu button.go{background:#d8473f;box-shadow:inset 0 calc(var(--k) * -3px) #9c2b35,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+.menu.grid button:first-child{background:#4b4690;box-shadow:inset 0 calc(var(--k) * -3px) #29254f,0 0 0 calc(var(--k) * 1px) #0b0a1c}
+.menu.grid button.wide{grid-column:1/-1;justify-self:center;width:calc(var(--k) * 60px);height:calc(var(--k) * 18px);background:#38346b}
+.menu button.dim{background:#34315a;box-shadow:inset 0 calc(var(--k) * -3px) #232042,0 0 0 calc(var(--k) * 1px) #0b0a1c}
 .menu button:focus{outline:calc(var(--k) * 1px) solid #ffd257;outline-offset:calc(var(--k) * 1px)}
+#live{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 #sound,#pause{position:fixed;top:calc(env(safe-area-inset-top) + 8px);right:calc(env(safe-area-inset-right) + 8px);width:44px;height:44px;padding:11px;border:0;background:none;color:#fff;cursor:pointer;touch-action:none}
 #pause{right:calc(env(safe-area-inset-right) + 52px)}
 #sound svg,#pause svg{display:block;width:22px;height:22px}
@@ -31,51 +39,73 @@ canvas{display:block;image-rendering:pixelated;outline:none}
 #sound[aria-pressed=false] .off{display:none}
 #pad{display:none;justify-content:space-between;align-items:center;height:200px;padding:0 20px}
 .touch #pad{display:flex}
+.idle #pad{visibility:hidden}
+@media(max-width:350px){#pad{padding:0 6px}}
 #stick{position:relative;width:148px;height:148px;border-radius:50%;background:#29254f;box-shadow:inset 0 0 0 6px #38346b,0 0 0 4px #0b0a1c}
 #knob{position:absolute;left:44px;top:44px;width:60px;height:60px;border-radius:50%;background:#ffe3a8;box-shadow:inset 0 -7px #cda66d;pointer-events:none}
-#light{display:grid;place-items:center;width:116px;height:116px;border-radius:50%;background:#d8473f;box-shadow:inset 0 -9px #9c2b35,0 0 0 4px #0b0a1c;color:#fff}
+/* Lampe groß unten rechts, Polizeiruf kleiner schräg darüber: --l und --c sind die Durchmesser */
+#acts{--l:116px;--c:60px;position:relative;width:calc(var(--l) + var(--c) * .75);height:calc(var(--l) + var(--c) * .6)}
+#light,#call{position:absolute;display:grid;place-items:center;border-radius:50%;color:#fff}
+#light{right:0;bottom:0;width:var(--l);height:var(--l);background:#d8473f;box-shadow:inset 0 -9px #9c2b35,0 0 0 4px #0b0a1c}
 #light.held{background:#f0655a;box-shadow:inset 0 -3px #9c2b35,0 0 0 4px #0b0a1c}
-#pad svg{width:52px;height:52px}
+#call{left:0;top:0;width:var(--c);height:var(--c);background:#2f5fc4;box-shadow:inset 0 -5px #21418f,0 0 0 4px #0b0a1c}
+#call:active{background:#4f7fe4;box-shadow:inset 0 -2px #21418f,0 0 0 4px #0b0a1c}
+#call.none{background:#3b4668;box-shadow:inset 0 -5px #2a3350,0 0 0 4px #0b0a1c;color:#9aa3cf}
+#calls{position:absolute;right:-4px;top:-4px;min-width:22px;height:22px;border-radius:11px;background:#0b0a1c;color:#ffd257;font:bold 14px/22px system-ui,sans-serif;text-align:center}
+#light svg{width:45%;height:45%}
+#call svg{width:50%;height:50%}
 @media(orientation:landscape){
   .touch #pad{position:fixed;left:calc(env(safe-area-inset-left) + 4px);right:calc(env(safe-area-inset-right) + 4px);bottom:calc(env(safe-area-inset-bottom) + 6px);height:auto;padding:0 12px;opacity:.55;pointer-events:none}
-  #stick,#light{pointer-events:auto}
-  #light{width:92px;height:92px}
+  #stick,#light,#call{pointer-events:auto}
+  #acts{--l:92px;--c:56px}
 }
 @media(orientation:landscape) and (max-height:360px){
   #stick{width:120px;height:120px}#knob{left:35px;top:35px;width:50px;height:50px}
-  #light{width:80px;height:80px}
+  #acts{--l:80px;--c:50px}
 }
 :focus-visible{outline:3px solid #ffe3a8;outline-offset:2px}
 canvas:focus-visible{outline:none}
 @media(min-width:600px) and (min-height:600px){
   #pad{height:250px;padding:0 44px}
   #stick{width:188px;height:188px}#knob{left:57px;top:57px;width:74px;height:74px}
-  #light{width:144px;height:144px}#pad svg{width:66px;height:66px}
+  #acts{--l:144px;--c:84px}#calls{min-width:28px;height:28px;border-radius:14px;font:bold 17px/28px system-ui,sans-serif}
 }
 @media(min-width:600px) and (min-height:600px) and (orientation:landscape){
   .touch #pad{height:auto;padding:0 28px;bottom:calc(env(safe-area-inset-bottom) + 7vh)}
-  #light{width:132px;height:132px}
+  #acts{--l:132px;--c:84px}
 }
 </style>
 </head>
 <body>
 <div id="stage">
-<canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, Pause mit Escape, oder mit Stick und Lampentaste auf dem Bildschirm."></canvas>
+<canvas id="c" tabindex="0" role="img" aria-label="Potsdam bei Nacht, ein Erkundungsspiel in Draufsicht. Laufen mit Pfeiltasten, Taschenlampe mit Leertaste, Polizei rufen mit E, Pause mit Escape, oder mit Stick und Tasten auf dem Bildschirm."></canvas>
 <div id="menu" class="menu" hidden>
-  <button type="button" id="night" aria-label="Eine Nacht: sechs Gangs vertreiben"><canvas></canvas></button>
-  <button type="button" id="endless" aria-label="Endlos: immer schwerer, bis die Stadt vermüllt"><canvas></canvas></button>
+  <button type="button" id="night" aria-label="Eine Nacht: fünf Wellen bis zum Morgen"><canvas></canvas></button>
+  <button type="button" id="endless" aria-label="Endlos: Welle um Welle, bis alles vermüllt ist"><canvas></canvas></button>
+</div>
+<div id="maps" class="menu grid" data-cols="2" role="group" aria-label="Karte wählen" hidden></div>
+<div id="shop" class="menu grid" data-cols="2" role="group" aria-label="Shop" hidden></div>
+<div id="over" class="menu" hidden>
+  <button type="button" id="again" aria-label="Nochmal auf dieser Karte"><canvas></canvas></button>
+  <button type="button" id="home" aria-label="Zum Menü"><canvas></canvas></button>
 </div>
 <div id="pausemenu" class="menu" hidden>
   <button type="button" id="resume" aria-label="Weiterspielen"><canvas></canvas></button>
   <button type="button" id="quit" aria-label="Zum Menü, der Lauf endet"><canvas></canvas></button>
 </div>
+<div id="live" aria-live="polite"></div>
 </div>
 <div id="pad">
   <div id="stick"><div id="knob"></div></div>
-  <div class="k" id="light"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h5v3H0zM5 3h2v5H5z"/><path fill="#ffd257" d="M8 5h3v1H8zM8 3h1v1H8zM9 2h1v1H9zM8 7h1v1H8zM9 8h1v1H9z"/></svg></div>
+  <div id="acts">
+    <div id="call" role="button" aria-label="Polizei rufen"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M7 0h1v3H7zM3 3h6v8H3z"/><path fill="#21418f" d="M4 4h4v2H4zM4 7h1v1H4zM6 7h1v1H6zM4 9h1v1H4zM6 9h1v1H6z"/></svg><span id="calls">1</span></div>
+    <div id="light" role="button" aria-label="Taschenlampe"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h5v3H0zM5 3h2v5H5z"/><path fill="#ffd257" d="M8 5h3v1H8zM8 3h1v1H8zM9 2h1v1H9zM8 7h1v1H8zM9 8h1v1H9z"/></svg></div>
+  </div>
 </div>
 <button id="pause" type="button" aria-label="Pause" hidden><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M2 1h3v9H2zM6 1h3v9H6z"/></svg></button>
 <button id="sound" type="button" aria-pressed="false" aria-label="Ton aus"><svg viewBox="0 0 11 11" shape-rendering="crispEdges" fill="currentColor"><path d="M0 4h2v3H0zM2 3h1v5H2zM3 2h1v7H3zM4 1h1v9H4z"/><path class="on" d="M6 4h1v3H6zM8 2h1v7H8z"/><path class="off" d="M6 3h1v1H6zM7 4h1v1H7zM8 5h1v1H8zM7 6h1v1H7zM6 7h1v1H6zM9 4h1v1H9zM10 3h1v1h-1zM9 6h1v1H9zM10 7h1v1h-1z"/></svg></button>
-<script src="game.js?v=4"></script>
+<script src="art.js?v=5"></script>
+<script src="maps.js?v=5"></script>
+<script src="game.js?v=5"></script>
 </body>
 </html>
